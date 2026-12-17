@@ -45,6 +45,6 @@ def scan_downloads(directory: str, days: float, imported: Set[str], music_exts: 
         info = parse_name(name)
         out.append({"name": name, "size": st.st_size, "mtime": st.st_mtime, "ext": ext,
                     "role": default_role(ext, music_exts), "key": info.key.id if info.key else None,
-                    "label": info.key.label if info.key else "", "title": info.title, "fingerprint": fp})
+                    "label": info.key.display if info.key else "", "title": info.title, "fingerprint": fp})
     out.sort(key=lambda e: e["mtime"], reverse=True)
     return out

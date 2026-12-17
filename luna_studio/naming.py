@@ -63,6 +63,15 @@ class EpisodeKey:
         return f"EP{self.ep:02d}"
 
     @property
+    def display(self) -> str:
+        """Filename-friendly label that keeps the part, e.g. 'Part2 EP05'."""
+        return f"Part{self.part} {self.label}" if self.part else self.label
+
+    def same_episode(self, other: "EpisodeKey") -> bool:
+        """Loose match: same episode number and the parts don't contradict each other."""
+        return other.ep == self.ep and (other.part is None or self.part is None or other.part == self.part)
+
+    @property
     def id(self) -> str:
         return f"P{self.part}-{self.label}" if self.part else self.label
 

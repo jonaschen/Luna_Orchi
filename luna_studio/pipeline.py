@@ -1,4 +1,5 @@
 """Daily-episode pipeline: script → narration (provider) → render → upload (mixed into StudioService)."""
+from .naming import EpisodeKey
 from .narration import NarrationRequest, NeedsManualStep, get_provider
 
 FINISHED = ("done", "failed", "cancelled", "skipped")
@@ -10,7 +11,7 @@ class PipelineMixin:
     def _story_for(self, key):
         stories = self.board()["stories"]
         exact = [r for r in stories if r["key"] == key.id]
-        loose = [r for r in stories if r["key"] and r["ep"] == key.label]
+        loose = [r for r in stories if r["key"] and key.same_episode(EpisodeKey.from_id(r["key"]))]
         found = exact or loose
         return found[0] if found else None
 
@@ -27,7 +28,7 @@ class PipelineMixin:
             return dict(result, status="already_published", row=row["id"], **row["youtube"])
         if row is None:
             provider = get_provider(provider_id or folder.get("narration_provider"), self.settings.get())
-            request = NarrationRequest(entry.path, entry.key.label, entry.title, self.workspace.dir,
+            request = NarrationRequest(entry.path, entry.key.display, entry.title, self.workspace.dir,
                                        folder.get("series_name", ""))
             try:
                 provider.generate(request, check_cancel=lambda: None)

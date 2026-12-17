@@ -2,7 +2,10 @@
 
 Input is a MediaListing plus the project-state snapshot; output is plain dicts for the UI/CLI.
 """
+import hashlib
+import json
 import os
+from collections import Counter
 from typing import Dict, Iterable, List, Optional, Sequence, Tuple
 
 from .naming import EpisodeKey, parse_name
@@ -19,7 +22,7 @@ def _match(key: Optional[EpisodeKey], candidates: Sequence[Tuple[str, Optional[E
     if key is None:
         return [], []
     exact = [n for n, k in candidates if k == key]
-    loose = [n for n, k in candidates if k is not None and k != key and k.ep == key.ep]
+    loose = [n for n, k in candidates if k is not None and k != key and key.same_episode(k)]
     return exact + loose, (exact or loose)
 
 
@@ -45,7 +48,8 @@ def _sort_key(row):
 
 
 def build_board(files, state: dict, music_exts: Iterable[str],
-                scripts: Sequence[Tuple[str, str]] = ()) -> dict:
+                scripts: Sequence[Tuple[str, str]] = (), render_key: str = "") -> dict:
+    """render_key identifies the render/music settings; it is part of each row's render signature."""
     folder = state.get("folder", {})
     rows_state = state.get("rows", {})
     roles = state.get("roles", {})
@@ -66,9 +70,19 @@ def build_board(files, state: dict, music_exts: Iterable[str],
     videos = {f.name for f in files.videos}
     script_keyed = [(path, EpisodeKey.from_id(key_id)) for key_id, path in scripts]
 
-    def render_status(output, inputs):
+    def signature(inputs):
+        payload = [render_key] + [[n, mtimes.get(n)] for n in inputs]
+        return hashlib.sha1(json.dumps(payload, ensure_ascii=False).encode("utf-8")).hexdigest()[:16]
+
+    def render_status(row, inputs):
+        """Stale if the inputs/settings differ from the recorded render, else fall back to mtimes."""
+        row["render_sig"] = signature(inputs)
+        output = row["output"]
         if output not in videos:
             return "none"
+        recorded = rows_state.get(row["id"], {}).get("rendered_sig")
+        if recorded and recorded != row["render_sig"]:
+            return "stale"
         newest = max((mtimes.get(n, 0) for n in inputs if n), default=0)
         return "stale" if mtimes[output] < newest else "done"
 
@@ -78,6 +92,7 @@ def build_board(files, state: dict, music_exts: Iterable[str],
         return info, saved, {
             "id": f.name, "kind": kind, "key": info.key.id if info.key else None,
             "ep": info.key.label if info.key else "", "part": info.key.part if info.key else None,
+            "label": info.key.display if info.key else "", "output_conflict": False,
             "title": info.title, "output": info.stem + ".mp4",
             "hidden": bool(saved.get("hidden")), "youtube": saved.get("youtube"),
             "meta": saved.get("meta", {}), "warnings": [],
@@ -102,8 +117,16 @@ def build_board(files, state: dict, music_exts: Iterable[str],
         script_ranked, script_auto = _match(info.key, script_keyed)
         row["script"] = saved["script"] if "script" in saved else (script_auto[0] if script_auto else None)
         row["script_candidates"] = script_ranked
-        row["render_status"] = render_status(row["output"], [f.name, row["image"], row["intro"], row["outro"]])
         stories.append(row)
+
+    # Two narrations with the same stem would render to the same .mp4: flag, never overwrite.
+    counts = Counter(r["output"] for r in stories)
+    for row in stories:
+        if counts[row["output"]] > 1:
+            row["output_conflict"] = True
+            row["warnings"].append(f"輸出檔名衝突：{row['output']}（請將其中一個音檔改名）")
+        row["render_status"] = render_status(row, [row["id"], row["image"], row["intro"], row["outro"]])
+    story_outputs = set(counts)
 
     music_rows = []
     for f in music:
@@ -113,7 +136,9 @@ def build_board(files, state: dict, music_exts: Iterable[str],
         row["image_ambiguous"] = len(img_auto) > 1 and "image" not in saved
         row["image"], row["image_source"] = _pick("image" in saved, saved.get("image"), image_names,
                                                   img_auto, folder.get("default_image"), row["warnings"], "圖片")
-        row["render_status"] = render_status(row["output"], [f.name, row["image"]])
+        if row["output"] in story_outputs:  # e.g. "Luna EP03.m4a" + "Luna EP03.mp3"
+            row["output"] = info.stem + " (主題曲).mp4"
+        row["render_status"] = render_status(row, [f.name, row["image"]])
         music_rows.append(row)
 
     return {"stories": sorted(stories, key=_sort_key), "music": sorted(music_rows, key=_sort_key)}

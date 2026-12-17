@@ -47,6 +47,7 @@ class JobQueue:
         self._lock = threading.Lock()
         self._wake = threading.Condition(self._lock)
         self._tasks = []
+        self._outcomes = {}  # task id -> final status; survives clear_finished()
         self._ids = itertools.count(1)
         self._keep = keep_finished
         self._worker = threading.Thread(target=self._loop, daemon=True, name="luna-jobs")
@@ -106,6 +107,7 @@ class JobQueue:
     # ---- worker -----------------------------------------------------------
     def _finish(self, task, status, error=None, result=None):
         task["status"] = status
+        self._outcomes[task["id"]] = status
         task["error"] = error
         task["result"] = result
         task["finished"] = time.time()
@@ -121,11 +123,14 @@ class JobQueue:
             while True:
                 task = next((t for t in self._tasks if t["status"] == "queued"), None)
                 if task is not None:
-                    dep = next((t for t in self._tasks if t["id"] == task["depends_on"]), None)
-                    if task["depends_on"] and dep is not None and dep["status"] != "done":
-                        if dep["status"] in FINISHED:
-                            self._finish(task, "skipped", error=f"前置工作「{dep['label']}」未成功")
-                            continue
+                    if task["depends_on"]:
+                        dep_id = task["depends_on"]
+                        dep = next((t for t in self._tasks if t["id"] == dep_id), None)
+                        outcome = dep["status"] if dep is not None else self._outcomes.get(dep_id, "missing")
+                        if outcome != "done":
+                            if outcome in FINISHED or outcome == "missing":
+                                self._finish(task, "skipped", error="前置工作未成功")
+                                continue
                     task["status"] = "running"
                     task["started"] = time.time()
                     return task

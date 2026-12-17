@@ -56,7 +56,20 @@ def _wait(svc, task_ids, quiet):
         time.sleep(0.5)
 
 
+def _wait_or_cancel(svc, task_ids, args):
+    """Wait for tasks; on Ctrl-C cancel them (kills ffmpeg, removes .partial files) and exit 130."""
+    try:
+        return _wait(svc, task_ids, args.json)
+    except KeyboardInterrupt:
+        print("\n取消中…", file=sys.stderr)
+        svc.queue.cancel()
+        svc.queue.wait_idle(30)
+        return None
+
+
 def _report_tasks(args, tasks):
+    if tasks is None:
+        return 130
     _emit(args, {"tasks": tasks}, [f"{t['status']:9} {t['label']}" + (f"  ← {t['error']}" if t["error"] else "")
                                    for t in tasks])
     return 0 if all(t["status"] == "done" for t in tasks) else 1
@@ -113,14 +126,14 @@ def cmd_render(args):
     if not ids:
         _emit(args, {"tasks": []}, ["沒有需要渲染的集數"])
         return 0
-    return _report_tasks(args, _wait(svc, svc.enqueue_render(ids), args.json))
+    return _report_tasks(args, _wait_or_cancel(svc, svc.enqueue_render(ids), args))
 
 
 def cmd_publish(args):
     svc = _service(args)
     task_ids = (svc.enqueue_render_and_upload(args.ids, force=args.force) if args.render
                 else svc.enqueue_upload(args.ids, force=args.force))
-    return _report_tasks(args, _wait(svc, task_ids, args.json))
+    return _report_tasks(args, _wait_or_cancel(svc, task_ids, args))
 
 
 def cmd_import(args):
@@ -180,8 +193,14 @@ def cmd_providers(args):
 
 
 def cmd_daily(args):
-    result = _service(args).run_daily(args.script, provider_id=args.provider, publish_at=args.publish_at,
-                                      privacy=args.privacy)
+    svc = _service(args)
+    try:
+        result = svc.run_daily(args.script, provider_id=args.provider, publish_at=args.publish_at,
+                               privacy=args.privacy)
+    except KeyboardInterrupt:
+        svc.queue.cancel()
+        svc.queue.wait_idle(30)
+        return 130
     _emit(args, result, [f"{k}: {v}" for k, v in result.items()])
     return {"published": 0, "already_published": 0, "needs_narration": 3}.get(result["status"], 1)
 

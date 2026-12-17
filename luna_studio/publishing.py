@@ -56,23 +56,31 @@ class PublishingMixin:
             return result
         return run
 
-    def enqueue_upload(self, row_ids, force: bool = False, depends_on=None):
-        rows = [self.find_row(r) for r in row_ids]
+    def _check_not_uploaded(self, rows, force: bool):
+        """Refuse rows already uploaded, or with an upload still queued/running (even with force)."""
+        pending = {t["meta"].get("row") for t in self.queue.snapshot()
+                   if t["kind"] == "upload" and t["status"] in ("queued", "running")
+                   and t["meta"].get("dir") == self.workspace.rel_dir}
+        busy = [r["id"] for r in rows if r["id"] in pending]
+        if busy:
+            raise ValueError("以下集數已在上傳佇列中：" + "、".join(busy))
         done = [r["id"] for r in rows if r.get("youtube") and r["youtube"].get("video_id")]
         if done and not force:
             raise ValueError("以下集數已上傳過（如要重複上傳請勾選強制）：" + "、".join(done))
+
+    def enqueue_upload(self, row_ids, force: bool = False, depends_on=None):
+        rows = [self.find_row(r) for r in row_ids]
+        self._check_not_uploaded(rows, force)
         ids = []
         for index, row in enumerate(rows):
             dep = depends_on[index] if depends_on else None
             ids.append(self.queue.submit(f"上傳 {row['ep']} {row['title']}".strip(),
                                          self._upload_task(self.workspace.dir, row["id"]), kind="upload",
-                                         depends_on=dep, meta={"row": row["id"]}))
+                                         depends_on=dep, meta={"row": row["id"], "dir": self.workspace.rel_dir}))
         return ids
 
     def enqueue_render_and_upload(self, row_ids, force: bool = False):
         rows = [self.find_row(r) for r in row_ids]
-        done = [r["id"] for r in rows if r.get("youtube") and r["youtube"].get("video_id")]
-        if done and not force:
-            raise ValueError("以下集數已上傳過（如要重複上傳請勾選強制）：" + "、".join(done))
+        self._check_not_uploaded(rows, force)
         render_ids = self.enqueue_render(row_ids)
         return render_ids + self.enqueue_upload(row_ids, force=True, depends_on=render_ids)

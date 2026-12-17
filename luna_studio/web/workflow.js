@@ -64,7 +64,7 @@
     const data = await api('GET', '/api/downloads');
     W.downloads = data.items;
     $('#import-dir').textContent = `— ${data.dir}（${data.days} 天內）`;
-    const labels = new Set((App.board ? App.board.stories.concat(App.board.music) : []).map((r) => r.ep).filter(Boolean));
+    const labels = new Set((App.board ? App.board.stories.concat(App.board.music) : []).map((r) => r.label).filter(Boolean));
     $('#ep-labels').innerHTML = [...labels].sort().map((l) => `<option value="${esc(l)}">`).join('');
     renderDownloads();
   }

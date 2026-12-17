@@ -2,6 +2,7 @@
 
 The HTTP layer (server.py) and CLI only translate requests into these calls.
 """
+import json
 import os
 import shutil
 from typing import BinaryIO, List, Optional
@@ -57,7 +58,7 @@ class StudioService(LibraryMixin, PublishingMixin, PipelineMixin):
     def board(self) -> dict:
         listing = self.workspace.list_media()
         board = build_board(listing, self.state().snapshot(), self.settings.get()["music_exts"],
-                            self.script_index())
+                            self.script_index(), self.render_key())
         audios = []
         for f in listing.audios:
             info = self.probe.probe(os.path.join(self.workspace.dir, f.name))
@@ -72,9 +73,14 @@ class StudioService(LibraryMixin, PublishingMixin, PipelineMixin):
         board["workdir"] = self.workspace.rel_dir
         return board
 
+    def render_key(self) -> str:
+        """Settings that change the rendered video; part of each row's render signature."""
+        s = self.settings.get()
+        return json.dumps([s["render"], s["music"]], sort_keys=True)
+
     def find_row(self, row_id: str) -> dict:
         board = build_board(self.workspace.list_media(), self.state().snapshot(),
-                            self.settings.get()["music_exts"], self.script_index())
+                            self.settings.get()["music_exts"], self.script_index(), self.render_key())
         for row in board["stories"] + board["music"]:
             if row["id"] == row_id:
                 return row
@@ -94,6 +100,9 @@ class StudioService(LibraryMixin, PublishingMixin, PipelineMixin):
         for slot in ("image", "intro", "outro"):
             if slot in patch:
                 self._check_file(patch[slot])
+        if patch.get("script") not in (None, ""):
+            if patch["script"] not in {path for _, path in self.script_index()}:
+                raise ValueError("稿件必須位於此系列的故事稿資料夾內")
         if "meta" in patch and patch["meta"] is not None and not isinstance(patch["meta"], dict):
             raise ValueError("meta 必須是物件")
         self.state().update_row(row_id, patch)
@@ -120,6 +129,8 @@ class StudioService(LibraryMixin, PublishingMixin, PipelineMixin):
             if self.workspace.dir != directory:
                 raise RuntimeError("工作資料夾已切換，請重新排入")
             row = self.find_row(row_id)
+            if row.get("output_conflict"):
+                raise ValueError(f"輸出檔名衝突：{row['output']}，請先將其中一個音檔改名")
             if not row["image"]:
                 raise ValueError(f"{row_id} 沒有指定圖片")
             main = self._segment(row_id)
@@ -129,7 +140,9 @@ class StudioService(LibraryMixin, PublishingMixin, PipelineMixin):
             plan = plan_render(self.workspace.resolve(row["image"]), main, output,
                                self.settings.render_settings(), self.settings.music_settings(),
                                intro=intro, outro=outro)
-            return render_to_file(plan, output, ctx)
+            result = render_to_file(plan, output, ctx)
+            self.state().update_row(row_id, {"rendered_sig": row["render_sig"]})
+            return result
         return run
 
     def enqueue_render(self, row_ids: List[str]) -> List[str]:
@@ -150,9 +163,12 @@ class StudioService(LibraryMixin, PublishingMixin, PipelineMixin):
         if not image or not audios:
             raise ValueError("請選擇圖片與至少一個音檔")
         render, music = self.settings.render_settings(), self.settings.music_settings()
+        directory = self.workspace.dir
         task_ids = []
         for name in audios:
             def run(ctx, name=name):
+                if self.workspace.dir != directory:
+                    raise RuntimeError("工作資料夾已切換，請重新排入")
                 output = self.workspace.resolve(os.path.splitext(name)[0] + ".mp4")
                 plan = plan_render(self.workspace.resolve(image), self._segment(name), output, render, music,
                                    intro=self._segment(intro) if intro else None,

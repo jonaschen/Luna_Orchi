@@ -3,6 +3,7 @@ import os
 import shutil
 
 from . import importer
+from .naming import EpisodeKey
 from .scripts import parse_script_meta
 
 
@@ -23,13 +24,12 @@ class LibraryMixin:
         feature = self.extensions["scripts"]
         sent = self.state().snapshot().get("scripts_sent", {})
         board = self.board()
-        narrated = {r["key"] for r in board["stories"] if r["key"]}
-        narrated_eps = {r["key"].split("-")[-1] for r in board["stories"] if r["key"]}
+        narrated = [EpisodeKey.from_id(r["key"]) for r in board["stories"] if r["key"]]
         out = []
         for e in feature.entries(self):
             out.append({"rel": e.rel, "key": e.key.id, "ep": e.key.label, "title": e.title, "size": e.size,
                         "sent": bool(sent.get(e.rel)),
-                        "has_narration": e.key.id in narrated or e.key.label in narrated_eps})
+                        "has_narration": any(e.key.same_episode(k) for k in narrated)})
         return out
 
     def read_script(self, rel: str) -> dict:
