@@ -187,6 +187,57 @@ def _import(svc, req):
     return {"imported": svc.import_downloads(req.json().get("items") or [])}
 
 
+@router.add("GET", "/api/youtube/status")
+def _yt_status(svc, req):
+    status = svc.youtube.auth.status()
+    if status["authorized"] and status["channel"] is None:
+        try:
+            status["channel"] = svc.youtube.backend_factory().channel()
+        except Exception as exc:
+            status["auth_error"] = f"無法讀取頻道：{exc}"
+    return status
+
+
+@router.add("POST", "/api/youtube/client-secret")
+def _yt_secret(svc, req):
+    if req.length > 64 * 1024:
+        raise HttpError(400, "檔案過大")
+    svc.youtube.auth.save_client_secret(req.stream.read(req.length))
+    return svc.youtube.auth.status()
+
+
+@router.add("POST", "/api/youtube/auth")
+def _yt_auth(svc, req):
+    svc.youtube.auth.start_auth()
+    return svc.youtube.auth.status()
+
+
+@router.add("POST", "/api/youtube/disconnect")
+def _yt_disconnect(svc, req):
+    svc.youtube.auth.disconnect()
+    return svc.youtube.auth.status()
+
+
+@router.add("GET", "/api/youtube/playlists")
+def _yt_playlists(svc, req):
+    return {"playlists": svc.youtube.backend_factory().playlists()}
+
+
+@router.add("GET", "/api/meta")
+def _meta(svc, req):
+    row_id = req.query.get("id", "")
+    return {"computed": svc.preview_metadata(row_id), "overrides": svc.find_row(row_id).get("meta", {})}
+
+
+@router.add("POST", "/api/publish")
+def _publish(svc, req):
+    body = req.json()
+    ids, force = body.get("ids") or [], bool(body.get("force"))
+    if body.get("render"):
+        return {"task_ids": svc.enqueue_render_and_upload(ids, force=force)}
+    return {"task_ids": svc.enqueue_upload(ids, force=force)}
+
+
 # ---- handler --------------------------------------------------------------
 class Handler(BaseHTTPRequestHandler):
     service: StudioService = None

@@ -41,6 +41,12 @@
         <label>預設片頭音樂<select id="f-default_intro"></select></label>
         <label>預設片尾音樂<select id="f-default_outro"></select></label>
       </div>
+      <div class="grid-2">
+        <label>YouTube 播放清單<select id="f-playlist_id"><option value="">（不加入）</option></select></label>
+        <label>此系列額外標籤（逗號分隔）<input id="f-tags" placeholder="虎鯨, 海洋"></label>
+        <label>標題範本（空白＝用全域設定）<input id="f-title_template" placeholder="{ep} {title}"></label>
+        <label>說明範本（空白＝用全域設定）<textarea id="f-description_template" rows="2"></textarea></label>
+      </div>
       <datalist id="dir-list"></datalist>
       <button class="primary small" id="folder-save">儲存系列設定</button>
     </details>
@@ -51,7 +57,10 @@
         <div class="toolbar-actions">
           <label class="check"><input type="checkbox" id="show-hidden"> 顯示隱藏</label>
           <label class="check"><input type="checkbox" id="only-todo"> 只看未完成</label>
-          <button class="primary" id="render-selected">▶ 渲染選取</button>
+          <label class="check" title="已上傳過的集數也重新上傳"><input type="checkbox" id="force-upload"> 強制重傳</label>
+          <button class="ghost" id="render-selected">▶ 渲染選取</button>
+          <button class="ghost" id="upload-selected">⬆ 上傳選取</button>
+          <button class="primary" id="publish-selected">▶⬆ 渲染並上傳</button>
         </div>
       </div>
       <table class="board" id="story-table">
@@ -67,7 +76,8 @@
     <div class="card">
       <div class="toolbar">
         <div class="card-title">🎵 主題曲（單獨音樂影片）<span class="muted" id="music-count"></span></div>
-        <div class="toolbar-actions"><button class="primary" id="render-music-selected">▶ 渲染選取</button></div>
+        <div class="toolbar-actions"><button class="ghost" id="render-music-selected">▶ 渲染選取</button>
+          <button class="primary" id="publish-music-selected">▶⬆ 渲染並上傳</button></div>
       </div>
       <table class="board" id="music-table">
         <thead><tr><th><input type="checkbox" id="select-all-music"></th><th>集數</th><th>音樂</th><th>圖片</th><th>狀態</th><th></th></tr></thead>
@@ -186,6 +196,41 @@
       <div id="s-prompts"></div>
       <button class="ghost small" id="s-prompt-add">＋ 新增提示詞</button>
     </div>
+    <div class="card" id="yt-card">
+      <div class="card-title">▶️ YouTube 帳號</div>
+      <div id="yt-status" class="muted">讀取中…</div>
+      <div class="yt-actions">
+        <label class="ghost small btn-link file-btn">① 選擇 client_secret.json<input type="file" id="yt-secret" accept=".json,application/json" hidden></label>
+        <button class="primary small" id="yt-connect">② 連結 YouTube 帳號</button>
+        <button class="danger small" id="yt-disconnect">中斷連結</button>
+      </div>
+      <details class="muted small"><summary>如何取得 client_secret.json（一次性設定）</summary>
+        <ol class="howto">
+          <li>到 Google Cloud Console 建立專案，啟用「YouTube Data API v3」。</li>
+          <li>「OAuth 同意畫面」選外部、發布狀態可維持「測試中」，並把你的 Google 帳號加入測試使用者。</li>
+          <li>「憑證」→ 建立 OAuth 用戶端 ID → 應用程式類型選「電腦版應用程式」→ 下載 JSON。</li>
+          <li>在上方選擇該 JSON，再按「連結 YouTube 帳號」並在瀏覽器完成授權。</li>
+        </ol>
+        <p>注意：未通過 Google 稽核的 API 專案，上傳的影片會被 YouTube 鎖定為「私人」，需到 YouTube Studio 手動改公開；每日配額約可上傳 6 支影片。測試中的授權約 7 天會過期，屆時重新連結即可。</p>
+      </details>
+    </div>
+    <div class="card">
+      <div class="card-title">📋 YouTube 預設值</div>
+      <div class="grid-3">
+        <label>預設隱私<select id="y-privacy"><option value="private">私人</option><option value="unlisted">不公開</option><option value="public">公開</option></select></label>
+        <label>類別<select id="y-category_id"><option value="24">娛樂</option><option value="27">教育</option><option value="22">人物與網誌</option><option value="10">音樂</option><option value="1">電影與動畫</option></select></label>
+        <label>語言<input id="y-language"></label>
+      </div>
+      <label class="check"><input type="checkbox" id="y-made_for_kids"> 設定為「為兒童打造」（COPPA：若影片主要觀眾是兒童，依法必須勾選；勾選後留言與部分功能會關閉）</label>
+      <label class="check"><input type="checkbox" id="y-notify_subscribers"> 上傳時通知訂閱者</label>
+      <div class="grid-2" style="margin-top:.8rem">
+        <label>故事標題範本<input id="y-title_template"></label>
+        <label>預設標籤（逗號分隔）<input id="y-tags"></label>
+        <label>故事說明範本<textarea id="y-description_template" rows="4"></textarea></label>
+        <label>主題曲標題範本／說明範本<input id="y-music_title_template"><textarea id="y-music_description_template" rows="2"></textarea></label>
+      </div>
+      <p class="muted small">可用變數：{series} 系列名、{ep} 集數、{ep_num}、{title} 檔名標題、{script_title} 稿件集名、{script_subtitle} 稿件英文副標、{filename}</p>
+    </div>
     <button class="primary" id="settings-save">儲存設定</button>
   </section>
 </main>
@@ -203,8 +248,23 @@
   <button class="modal-close" id="modal-close">×</button>
   <video id="preview-video" controls></video><div id="modal-title"></div>
 </div></div>
+<div class="modal" id="meta-modal"><div class="modal-body">
+  <button class="modal-close" data-close>×</button>
+  <div class="card-title">✎ YouTube 資訊 <span class="muted" id="meta-row"></span></div>
+  <p class="muted small">留白＝使用範本自動產生（灰字為目前範本結果）。</p>
+  <label>標題（最多 100 字）<input id="meta-title" maxlength="100"></label>
+  <label>說明<textarea id="meta-description" rows="7"></textarea></label>
+  <div class="grid-3">
+    <label>標籤（逗號分隔）<input id="meta-tags"></label>
+    <label>隱私<select id="meta-privacy"><option value="">（預設）</option><option value="private">私人</option><option value="unlisted">不公開</option><option value="public">公開</option></select></label>
+    <label>排程公開時間（選填，會自動設為私人直到該時間）<input type="datetime-local" id="meta-publish_at"></label>
+  </div>
+  <div class="toolbar"><span class="muted small" id="meta-uploaded"></span>
+    <div><button class="ghost" id="meta-reset">還原為範本</button> <button class="primary" id="meta-save">儲存</button></div></div>
+</div></div>
 <div class="toast" id="toast"></div>
 <script src="/static/app.js"></script>
 <script src="/static/workflow.js"></script>
+<script src="/static/youtube.js"></script>
 </body>
 </html>

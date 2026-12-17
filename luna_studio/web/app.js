@@ -104,6 +104,8 @@ function storyRow(row, files) {
     <td>${renderBadge(row)}</td>
     <td class="actions">
       <button class="ghost small" data-render="${esc(row.id)}">渲染</button>
+      <button class="ghost small" data-upload="${esc(row.id)}">上傳</button>
+      <button class="icon" data-meta="${esc(row.id)}" title="編輯 YouTube 資訊">✎</button>
       ${row.render_status !== 'none' ? `<button class="icon" data-preview="${esc(row.output)}" title="預覽影片">🎬</button>` : ''}
       <button class="icon" data-hide="${esc(row.id)}" data-hidden="${row.hidden ? 1 : 0}" title="${row.hidden ? '取消隱藏' : '隱藏'}">${row.hidden ? '👁' : '🙈'}</button>
     </td></tr>`;
@@ -119,6 +121,7 @@ function musicRow(row, files) {
     <td><div class="cell-img">${img}${slotSelect(row, 'image', images, row.image_candidates)}${sourceNote(row, 'image')}</div></td>
     <td>${renderBadge(row)}</td>
     <td class="actions"><button class="ghost small" data-render="${esc(row.id)}">渲染</button>
+      <button class="ghost small" data-upload="${esc(row.id)}">上傳</button><button class="icon" data-meta="${esc(row.id)}">✎</button>
       ${row.render_status !== 'none' ? `<button class="icon" data-preview="${esc(row.output)}">🎬</button>` : ''}
       <button class="icon" data-hide="${esc(row.id)}" data-hidden="${row.hidden ? 1 : 0}">${row.hidden ? '👁' : '🙈'}</button></td></tr>`;
 }
@@ -150,6 +153,10 @@ function renderFolder(b) {
   $('#f-default_image').innerHTML = optionList(images); $('#f-default_image').value = f.default_image || '';
   $('#f-default_intro').innerHTML = optionList(audios); $('#f-default_intro').value = f.default_intro || '';
   $('#f-default_outro').innerHTML = optionList(audios); $('#f-default_outro').value = f.default_outro || '';
+  ['tags', 'title_template', 'description_template'].forEach((k) => ($('#f-' + k).value = f[k] || ''));
+  const pl = $('#f-playlist_id');
+  if (f.playlist_id && ![...pl.options].some((o) => o.value === f.playlist_id)) pl.insertAdjacentHTML('beforeend', `<option value="${esc(f.playlist_id)}">${esc(f.playlist_id)}</option>`);
+  pl.value = f.playlist_id || '';
   $('#folder-summary').textContent = f.series_name ? `— ${f.series_name}` : '— 尚未設定系列名稱';
 }
 
@@ -200,7 +207,8 @@ function initBoard() {
   }));
   $('#folder-save').addEventListener('click', guard(async () => {
     const patch = {};
-    ['series_name', 'scripts_dir', 'auto_music'].forEach((k) => (patch[k] = $('#f-' + k).value.trim()));
+    ['series_name', 'scripts_dir', 'auto_music', 'playlist_id', 'tags', 'title_template', 'description_template']
+      .forEach((k) => (patch[k] = $('#f-' + k).value.trim()));
     ['default_image', 'default_intro', 'default_outro'].forEach((k) => (patch[k] = $('#f-' + k).value || null));
     await api('POST', '/api/folder', { patch }); toast('系列設定已儲存'); await loadBoard();
   }));

@@ -167,3 +167,23 @@ class ServerScriptsImportTest(ServerTestBase):
         status, data = self.json("POST", "/api/import", {"items": [
             {"name": "Cover.png", "label": "EP01", "title": "封面", "role": "image"}]})
         self.assertEqual(data["imported"], ["EP01 封面.png"])
+
+
+class ServerYouTubeTest(ServerTestBase):
+    def test_status_and_secret_upload(self):
+        status, data = self.json("GET", "/api/youtube/status")
+        self.assertFalse(data["client_secret"])
+        status, data = self.json("POST", "/api/youtube/client-secret", raw=b'{"installed":{"client_id":"a","client_secret":"b"}}')
+        self.assertEqual(status, 200)
+        self.assertTrue(data["client_secret"])
+        status, data = self.json("POST", "/api/youtube/client-secret", raw=b'nope')
+        self.assertEqual(status, 400)
+
+    def test_meta_and_publish_guard(self):
+        self.json("POST", "/api/workdir", {"path": "s1"})
+        status, data = self.json("GET", "/api/meta?id=EP01%20a.m4a")
+        self.assertEqual(data["computed"]["title"], "EP01 a")
+        self.svc.state().update_row("EP01 a.m4a", {"youtube": {"video_id": "X"}})
+        status, data = self.json("POST", "/api/publish", {"ids": ["EP01 a.m4a"]})
+        self.assertEqual(status, 400)
+        self.assertIn("已上傳過", data["error"])
