@@ -1,5 +1,4 @@
 """Synthetic media generated with ffmpeg for integration tests (never touches user files)."""
-import os
 import shutil
 import subprocess
 

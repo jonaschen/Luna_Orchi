@@ -86,3 +86,15 @@ class RenderIntegrationTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+@unittest.skipUnless(HAS_FFMPEG, "ffmpeg not installed")
+class ThumbnailTest(unittest.TestCase):
+    def test_thumbnail_is_1280x720_jpeg(self):
+        from luna_studio.media import make_thumbnail
+        with tempfile.TemporaryDirectory() as d:
+            src = make_image(os.path.join(d, "big.png"), size="1000x1500")
+            out = make_thumbnail(src, os.path.join(d, "t.jpg"))
+            info = MediaProbe().probe(out)
+            self.assertEqual((info.width, info.height), (1280, 720))
+            self.assertLessEqual(os.path.getsize(out), 2 * 1024 * 1024)

@@ -4,7 +4,7 @@ import threading
 import time
 import unittest
 
-from luna_studio.jobs import Cancelled, JobQueue
+from luna_studio.jobs import JobQueue
 from luna_studio.ffmpeg_runner import parse_progress, render_to_file
 from luna_studio.media import MediaProbe
 from luna_studio.render import AudioSegment, MusicSettings, RenderSettings, plan_render

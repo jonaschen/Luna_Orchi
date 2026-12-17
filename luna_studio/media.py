@@ -68,3 +68,18 @@ class MediaProbe:
         video = next((s for s in streams if s.get("codec_type") == "video"), {})
         return MediaInfo(duration, (audio.get("codec_name") or "").lower() or None,
                          video.get("width"), video.get("height"))
+
+
+THUMB_MAX_BYTES = 2 * 1024 * 1024
+
+
+def make_thumbnail(image: str, output: str, pad_color: str = "black") -> str:
+    """1280x720 JPEG under YouTube's 2 MB limit (letterboxed, never cropped)."""
+    for quality in (2, 5, 10, 20):
+        subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", image, "-frames:v", "1", "-vf",
+                        "scale=1280:720:force_original_aspect_ratio=decrease,"
+                        f"pad=1280:720:(ow-iw)/2:(oh-ih)/2:color={pad_color}",
+                        "-q:v", str(quality), output], check=True, capture_output=True, timeout=60)
+        if os.path.getsize(output) <= THUMB_MAX_BYTES:
+            return output
+    raise RuntimeError("縮圖無法壓到 2MB 以下")

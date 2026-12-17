@@ -2,7 +2,6 @@
 import json
 import mimetypes
 import os
-import shutil
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Callable, Dict, Tuple

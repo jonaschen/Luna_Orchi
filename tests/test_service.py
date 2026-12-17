@@ -150,3 +150,46 @@ class ServiceImportAndScriptsTest(ServiceTestBase):
         self.assertTrue(self.svc.board()["stories"][0]["script"].endswith("EP01_火床.md"))
         with self.assertRaises(ValueError):
             self.svc.read_script("../season1/EP01 火床.m4a")
+
+
+@unittest.skipUnless(HAS_FFMPEG, "ffmpeg not installed")
+class ServiceUploadTest(ServiceTestBase):
+    def setUp(self):
+        super().setUp()
+        from tests.test_youtube import FakeBackend, FakeService
+        make_image(os.path.join(self.season, "EP01 cover.png"), size="3000x2000")
+        make_tone(os.path.join(self.season, "EP01 故事.m4a"), 2)
+        self.svc.set_workdir("season1")
+        self.svc.update_folder({"series_name": "露娜與八茶", "playlist_id": "PL9"})
+        self.fake = FakeService([(None, {"id": "VID1"})])
+        self.svc.youtube.backend_factory = lambda: FakeBackend(self.fake)
+
+    def test_preview_metadata(self):
+        meta = self.svc.preview_metadata("EP01 故事.m4a")
+        self.assertEqual(meta["title"], "EP01 故事")
+        self.assertEqual(meta["playlist_id"], "PL9")
+
+    def test_upload_requires_rendered_video(self):
+        self.svc.enqueue_upload(["EP01 故事.m4a"])
+        self.svc.queue.wait_idle(30)
+        task = self.svc.queue.snapshot()[0]
+        self.assertEqual(task["status"], "failed")
+        self.assertIn("渲染", task["error"])
+
+    def test_render_then_upload_records_video(self):
+        ids = self.svc.enqueue_render_and_upload(["EP01 故事.m4a"])
+        self.assertEqual(len(ids), 2)
+        self.assertTrue(self.svc.queue.wait_idle(120))
+        tasks = self.svc.queue.snapshot()
+        self.assertEqual([t["status"] for t in tasks], ["done", "done"], tasks)
+        row = self.svc.find_row("EP01 故事.m4a")
+        self.assertEqual(row["youtube"]["video_id"], "VID1")
+        self.assertEqual(row["youtube"]["url"], "https://youtu.be/VID1")
+        insert = self.fake.calls[0][1]["body"]
+        self.assertEqual(insert["snippet"]["title"], "EP01 故事")
+        thumb_path = self.fake.calls[1][1]["media_body"][1]
+        self.assertLessEqual(os.path.getsize(thumb_path), 2 * 1024 * 1024)
+        # second upload is refused unless forced
+        with self.assertRaises(ValueError):
+            self.svc.enqueue_upload(["EP01 故事.m4a"])
+        self.svc.enqueue_upload(["EP01 故事.m4a"], force=True)
