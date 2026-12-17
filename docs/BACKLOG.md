@@ -9,6 +9,7 @@ Status legend: `[ ]` todo · `[~]` in progress · `[x]` done（附 commit）
 - 音樂用法：片頭、片尾（既有）、主題曲單獨做成音樂影片。（不做背景音樂墊底）
 - YouTube：用 YouTube Data API 自動上傳，預設 private，由使用者在 YouTube Studio 公開。
 - Repo 只放工具程式碼；故事稿／媒體／OAuth 金鑰一律排除（.gitignore 白名單）。
+- 之後會有 story-bible skill 驅動此工具做每日故事集；音檔產生方式會更換 → 工具需有 CLI 與可插拔的 narration provider。
 - NotebookLM：半自動 — 工具挑稿、複製提示詞；下載後從 ~/Downloads 匯入並依 EP 編號歸檔。
 
 ## Sprint 1 — Foundation (TDD core, keep old features working)
@@ -45,6 +46,18 @@ Status legend: `[ ]` todo · `[~]` in progress · `[x]` done（附 commit）
 - [ ] S6-1 README (setup, Google Cloud OAuth steps, quota & unverified-app private-lock caveat)
 - [ ] S6-2 End-to-end smoke test with synthetic media
 - [ ] S6-3 Review pass (/code-review), fix findings
+
+## Sprint 7 — Automation hooks (for the story skill)
+- [ ] S7-1 CLI `python3 -m luna_studio` (board / render / upload / import) with JSON output, same core as web UI
+- [ ] S7-2 Narration provider interface (Open/Closed): `ManualImportProvider` (NotebookLM) now; future TTS
+      providers plug in without touching render/upload code. Provider chosen per folder in settings.
+- [ ] S7-3 "Daily episode" pipeline command: script → narration (provider) → render → upload (private / scheduled publishAt)
+
+## Sprint 8 — Story-world skill (Claude Code skill, separate from this tool)
+- [ ] S8-1 Skill `story-bible`: read & maintain world bible (characters, places, canon registry, timeline) from 故事資料庫
+- [ ] S8-2 Skill writes a new episode script consistent with the bible, updates bible/canon log
+- [ ] S8-3 Skill hands off to S7-3 pipeline for daily upload
+- [ ] S8-4 Evaluate alternative narration tools (e.g. Gemini TTS / other TTS) as providers behind S7-2
 
 ## Sprint log
 (每個 sprint 結束時記錄：完成項目、測試數、遺留問題)
