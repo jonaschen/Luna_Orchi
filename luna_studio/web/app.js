@@ -1,0 +1,350 @@
+'use strict';
+// Luna Studio front-end. Talks only to /api/*; all logic lives server-side.
+
+const $ = (sel, root = document) => root.querySelector(sel);
+const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const fileUrl = (name) => '/files/' + encodeURIComponent(name);
+const AUTO = '__auto__';
+
+const App = { board: null, settings: null, selected: new Set(), selectedMusic: new Set(), jobsBusy: false, lastDone: 0 };
+
+async function api(method, path, body) {
+  const opts = { method, headers: { 'X-Luna-Studio': '1' } };
+  if (body !== undefined) { opts.headers['Content-Type'] = 'application/json'; opts.body = JSON.stringify(body); }
+  const res = await fetch(path, opts);
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || res.statusText);
+  return data;
+}
+
+function toast(msg, isError = false) {
+  const t = $('#toast');
+  t.textContent = msg; t.className = 'toast show' + (isError ? ' error' : '');
+  clearTimeout(toast._t); toast._t = setTimeout(() => (t.className = 'toast'), isError ? 5000 : 2500);
+}
+const guard = (fn) => async (...args) => { try { await fn(...args); } catch (e) { toast(e.message, true); } };
+const fmtBytes = (b) => b > 1e9 ? (b / 1e9).toFixed(2) + ' GB' : b > 1e6 ? (b / 1e6).toFixed(1) + ' MB' : Math.max(1, Math.round(b / 1e3)) + ' KB';
+
+// ---------------------------------------------------------------- tabs
+function initTabs() {
+  $('#tabs').addEventListener('click', (e) => {
+    const btn = e.target.closest('button[data-tab]'); if (!btn) return;
+    $$('#tabs button').forEach((b) => b.classList.toggle('active', b === btn));
+    $$('.tab-panel').forEach((p) => p.classList.toggle('active', p.id === 'tab-' + btn.dataset.tab));
+    document.dispatchEvent(new CustomEvent('tab-shown', { detail: btn.dataset.tab }));
+  });
+}
+
+// ---------------------------------------------------------------- work folders
+async function loadWorkdirs() {
+  const data = await api('GET', '/api/workdirs');
+  const sel = $('#workdir-select');
+  const dirs = [''].concat(data.dirs);
+  if (data.current && !dirs.includes(data.current)) dirs.push(data.current);
+  sel.innerHTML = dirs.map((d) => `<option value="${esc(d)}" ${d === data.current ? 'selected' : ''}>${esc(d || '（根目錄）')}</option>`).join('');
+  $('#dir-list').innerHTML = data.dirs.map((d) => `<option value="${esc(d)}">`).join('');
+}
+
+// ---------------------------------------------------------------- board
+function optionList(names, current, { auto, autoLabel, starred = [] } = {}) {
+  const opts = [];
+  if (auto) opts.push(`<option value="${AUTO}">${esc(autoLabel)}</option>`);
+  opts.push(`<option value="">（無）</option>`);
+  const seen = new Set();
+  for (const n of starred.concat(names)) {
+    if (seen.has(n)) continue; seen.add(n);
+    opts.push(`<option value="${esc(n)}">${starred.includes(n) ? '★ ' : ''}${esc(n)}</option>`);
+  }
+  return opts.join('');
+}
+
+function slotSelect(row, slot, names, starred) {
+  const source = row[slot + '_source'];
+  const isOverride = source === 'override' || source === 'missing';
+  const autoLabel = `自動：${row[slot] && !isOverride ? row[slot] : '（無）'}`;
+  const html = optionList(names, row[slot], { auto: true, autoLabel, starred });
+  const value = isOverride ? (row[slot] || '') : AUTO;
+  return `<select data-row="${esc(row.id)}" data-slot="${slot}" data-value="${esc(value)}">${html}</select>`;
+}
+
+function sourceNote(row, slot) {
+  const src = row[slot + '_source'];
+  if (slot === 'image' && row.image_ambiguous) return '<div class="src ambiguous">⚠ 多張同集圖片，請確認</div>';
+  return { auto: '<div class="src">依集數自動配對</div>', default: '<div class="src">資料夾預設</div>', override: '<div class="src">手動指定</div>' }[src] || '';
+}
+
+function renderBadge(row) {
+  const map = { done: ['ok', '✓ 已渲染'], stale: ['warn', '素材已變更'], none: ['none', '未渲染'] };
+  const [cls, label] = map[row.render_status] || map.none;
+  let html = `<span class="badge ${cls}">${label}</span>`;
+  if (row.youtube && row.youtube.url) html += ` <a class="badge ok" href="${esc(row.youtube.url)}" target="_blank" rel="noopener">▶ YouTube</a>`;
+  return html;
+}
+
+function storyRow(row, files) {
+  const images = files.images.map((f) => f.name);
+  const audios = files.audios.map((f) => f.name);
+  const dur = (files.audios.find((a) => a.name === row.id) || {}).duration || '';
+  const img = row.image ? `<img class="thumb" loading="lazy" src="${fileUrl(row.image)}" alt="">` : '';
+  return `<tr class="${row.hidden ? 'hidden-row' : ''}">
+    <td><input type="checkbox" class="pick" data-id="${esc(row.id)}" ${App.selected.has(row.id) ? 'checked' : ''}></td>
+    <td class="ep">${esc(row.ep || '—')}</td>
+    <td><div class="name">${esc(row.title || row.id)}</div><div class="sub">${esc(row.id)} · ${esc(dur)}
+      <button class="icon" data-play="${esc(row.id)}" title="試聽">▶</button></div>
+      ${row.warnings.length ? `<div class="warnings">${row.warnings.map(esc).join('<br>')}</div>` : ''}</td>
+    <td><div class="cell-img">${img}${slotSelect(row, 'image', images, row.image_candidates)}${sourceNote(row, 'image')}</div></td>
+    <td>${slotSelect(row, 'intro', audios, row.music_candidates)}${sourceNote(row, 'intro')}</td>
+    <td>${slotSelect(row, 'outro', audios, row.music_candidates)}${sourceNote(row, 'outro')}</td>
+    <td>${renderBadge(row)}</td>
+    <td class="actions">
+      <button class="ghost small" data-render="${esc(row.id)}">渲染</button>
+      ${row.render_status !== 'none' ? `<button class="icon" data-preview="${esc(row.output)}" title="預覽影片">🎬</button>` : ''}
+      <button class="icon" data-hide="${esc(row.id)}" data-hidden="${row.hidden ? 1 : 0}" title="${row.hidden ? '取消隱藏' : '隱藏'}">${row.hidden ? '👁' : '🙈'}</button>
+    </td></tr>`;
+}
+
+function musicRow(row, files) {
+  const images = files.images.map((f) => f.name);
+  const img = row.image ? `<img class="thumb" loading="lazy" src="${fileUrl(row.image)}" alt="">` : '';
+  return `<tr class="${row.hidden ? 'hidden-row' : ''}">
+    <td><input type="checkbox" class="pick-music" data-id="${esc(row.id)}" ${App.selectedMusic.has(row.id) ? 'checked' : ''}></td>
+    <td class="ep">${esc(row.ep || '—')}</td>
+    <td><div class="name">${esc(row.title)}</div><div class="sub">${esc(row.id)} <button class="icon" data-play="${esc(row.id)}">▶</button></div></td>
+    <td><div class="cell-img">${img}${slotSelect(row, 'image', images, row.image_candidates)}${sourceNote(row, 'image')}</div></td>
+    <td>${renderBadge(row)}</td>
+    <td class="actions"><button class="ghost small" data-render="${esc(row.id)}">渲染</button>
+      ${row.render_status !== 'none' ? `<button class="icon" data-preview="${esc(row.output)}">🎬</button>` : ''}
+      <button class="icon" data-hide="${esc(row.id)}" data-hidden="${row.hidden ? 1 : 0}">${row.hidden ? '👁' : '🙈'}</button></td></tr>`;
+}
+
+function visible(rows) {
+  const showHidden = $('#show-hidden').checked, onlyTodo = $('#only-todo').checked;
+  return rows.filter((r) => (showHidden || !r.hidden) && (!onlyTodo || r.render_status !== 'done' || !(r.youtube && r.youtube.video_id)));
+}
+
+function renderBoard() {
+  const b = App.board; if (!b) return;
+  const stories = visible(b.stories), music = visible(b.music);
+  $('#story-table tbody').innerHTML = stories.map((r) => storyRow(r, b.files)).join('');
+  $('#music-table tbody').innerHTML = music.map((r) => musicRow(r, b.files)).join('');
+  $('#story-empty').style.display = stories.length ? 'none' : 'block';
+  $('#music-empty').style.display = music.length ? 'none' : 'block';
+  $('#story-count').textContent = `${b.stories.length} 集 · 已渲染 ${b.stories.filter((r) => r.render_status === 'done').length}`;
+  $('#music-count').textContent = `${b.music.length} 首`;
+  $$('select[data-slot]').forEach((s) => { s.value = s.dataset.value; });
+  renderFolder(b);
+  document.dispatchEvent(new CustomEvent('board-rendered'));
+}
+
+function renderFolder(b) {
+  const f = b.folder, images = b.files.images.map((x) => x.name), audios = b.files.audios.map((x) => x.name);
+  $('#f-series_name').value = f.series_name || '';
+  $('#f-scripts_dir').value = f.scripts_dir || '';
+  $('#f-auto_music').value = f.auto_music || 'outro';
+  $('#f-default_image').innerHTML = optionList(images); $('#f-default_image').value = f.default_image || '';
+  $('#f-default_intro').innerHTML = optionList(audios); $('#f-default_intro').value = f.default_intro || '';
+  $('#f-default_outro').innerHTML = optionList(audios); $('#f-default_outro').value = f.default_outro || '';
+  $('#folder-summary').textContent = f.series_name ? `— ${f.series_name}` : '— 尚未設定系列名稱';
+}
+
+async function loadBoard() {
+  App.board = await api('GET', '/api/board');
+  const ids = new Set(App.board.stories.concat(App.board.music).map((r) => r.id));
+  [App.selected, App.selectedMusic].forEach((set) => [...set].forEach((id) => ids.has(id) || set.delete(id)));
+  renderBoard();
+  renderFiles();
+}
+
+function initBoard() {
+  const tables = [$('#story-table'), $('#music-table')];
+  tables.forEach((t) => {
+    t.addEventListener('change', guard(async (e) => {
+      const el = e.target;
+      if (el.matches('.pick')) { el.checked ? App.selected.add(el.dataset.id) : App.selected.delete(el.dataset.id); return; }
+      if (el.matches('.pick-music')) { el.checked ? App.selectedMusic.add(el.dataset.id) : App.selectedMusic.delete(el.dataset.id); return; }
+      if (el.matches('select[data-slot]')) {
+        const value = el.value === AUTO ? null : el.value;
+        await api('POST', '/api/row', { id: el.dataset.row, patch: { [el.dataset.slot]: value } });
+        await loadBoard();
+      }
+    }));
+    t.addEventListener('click', guard(async (e) => {
+      const btn = e.target.closest('button'); if (!btn) return;
+      if (btn.dataset.render) { await api('POST', '/api/render', { ids: [btn.dataset.render] }); toast('已加入佇列'); pollJobs(); }
+      else if (btn.dataset.preview) openVideo(btn.dataset.preview);
+      else if (btn.dataset.play) play(btn.dataset.play);
+      else if (btn.dataset.hide) { await api('POST', '/api/row', { id: btn.dataset.hide, patch: { hidden: btn.dataset.hidden === '1' ? null : true } }); await loadBoard(); }
+    }));
+  });
+  $('#select-all-stories').addEventListener('change', (e) => {
+    visible(App.board.stories).forEach((r) => (e.target.checked ? App.selected.add(r.id) : App.selected.delete(r.id))); renderBoard();
+  });
+  $('#select-all-music').addEventListener('change', (e) => {
+    visible(App.board.music).forEach((r) => (e.target.checked ? App.selectedMusic.add(r.id) : App.selectedMusic.delete(r.id))); renderBoard();
+  });
+  $('#show-hidden').addEventListener('change', renderBoard);
+  $('#only-todo').addEventListener('change', renderBoard);
+  $('#render-selected').addEventListener('click', guard(async () => {
+    if (!App.selected.size) return toast('請先勾選集數', true);
+    await api('POST', '/api/render', { ids: [...App.selected] }); toast(`已排入 ${App.selected.size} 集`); pollJobs();
+  }));
+  $('#render-music-selected').addEventListener('click', guard(async () => {
+    if (!App.selectedMusic.size) return toast('請先勾選音樂', true);
+    await api('POST', '/api/render', { ids: [...App.selectedMusic] }); toast(`已排入 ${App.selectedMusic.size} 首`); pollJobs();
+  }));
+  $('#folder-save').addEventListener('click', guard(async () => {
+    const patch = {};
+    ['series_name', 'scripts_dir', 'auto_music'].forEach((k) => (patch[k] = $('#f-' + k).value.trim()));
+    ['default_image', 'default_intro', 'default_outro'].forEach((k) => (patch[k] = $('#f-' + k).value || null));
+    await api('POST', '/api/folder', { patch }); toast('系列設定已儲存'); await loadBoard();
+  }));
+  $('#workdir-select').addEventListener('change', guard(async (e) => {
+    App.selected.clear(); App.selectedMusic.clear();
+    await api('POST', '/api/workdir', { path: e.target.value }); await loadBoard();
+  }));
+  $('#refresh-btn').addEventListener('click', guard(async () => { await loadWorkdirs(); await loadBoard(); }));
+}
+
+// ---------------------------------------------------------------- media preview
+function play(name) { const p = $('#player'); p.src = fileUrl(name); p.play(); $('#player-name').textContent = name; }
+function openVideo(name) {
+  $('#preview-video').src = fileUrl(name); $('#modal-title').textContent = name; $('#video-modal').classList.add('open');
+}
+function initModal() {
+  const close = () => { $('#video-modal').classList.remove('open'); $('#preview-video').pause(); $('#preview-video').removeAttribute('src'); };
+  $('#modal-close').addEventListener('click', close);
+  $('#video-modal').addEventListener('click', (e) => { if (e.target.id === 'video-modal') close(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });
+}
+
+// ---------------------------------------------------------------- files tab
+function renderFiles() {
+  const b = App.board; if (!b) return;
+  const roleOf = (name) => (b.stories.some((r) => r.id === name) ? 'narration' : b.music.some((r) => r.id === name) ? 'music' : 'ignore');
+  $('#images-list').innerHTML = b.files.images.map((f) => `<div class="file-item">
+      <img class="thumb" loading="lazy" src="${fileUrl(f.name)}" alt=""><span class="name">${esc(f.name)}</span>
+      <span class="muted">${fmtBytes(f.size)}</span><button class="icon" data-del="${esc(f.name)}" title="刪除">🗑</button></div>`).join('') || '<div class="empty">沒有圖片</div>';
+  $('#audios-list').innerHTML = b.files.audios.map((f) => `<div class="file-item">
+      <button class="icon" data-play="${esc(f.name)}">▶</button><span class="name">${esc(f.name)}<br><span class="muted">${esc(f.duration)} · ${esc(f.codec)}</span></span>
+      <select data-role="${esc(f.name)}">${['narration', 'music', 'ignore'].map((r) => `<option value="${r}" ${roleOf(f.name) === r ? 'selected' : ''}>${{ narration: '旁白', music: '主題曲', ignore: '忽略' }[r]}</option>`).join('')}</select>
+      <button class="icon" data-del="${esc(f.name)}" title="刪除">🗑</button></div>`).join('') || '<div class="empty">沒有音檔</div>';
+  $('#videos-list').innerHTML = b.files.videos.map((f) => `<div class="file-item">
+      <button class="icon" data-preview="${esc(f.name)}">🎬</button><span class="name">${esc(f.name)}</span><span class="muted">${fmtBytes(f.size)}</span>
+      <a class="icon" href="${fileUrl(f.name)}" download title="下載">⬇</a><button class="icon" data-del="${esc(f.name)}" title="刪除">🗑</button></div>`).join('') || '<div class="empty">沒有影片</div>';
+  const images = b.files.images.map((f) => f.name), audios = b.files.audios.map((f) => f.name);
+  const keep = (sel, html) => { const v = sel.value; sel.innerHTML = html; if ([...sel.options].some((o) => o.value === v)) sel.value = v; };
+  keep($('#m-image'), images.map((n) => `<option value="${esc(n)}">${esc(n)}</option>`).join(''));
+  keep($('#m-intro'), optionList(audios)); keep($('#m-outro'), optionList(audios));
+  const checked = new Set($$('#m-audios input:checked').map((i) => i.value));
+  $('#m-audios').innerHTML = audios.map((n) => `<label class="check"><input type="checkbox" value="${esc(n)}" ${checked.has(n) ? 'checked' : ''}> ${esc(n)}</label>`).join('');
+}
+
+function initFiles() {
+  const panel = $('#tab-files');
+  panel.addEventListener('click', guard(async (e) => {
+    const btn = e.target.closest('button'); if (!btn) return;
+    if (btn.dataset.del) {
+      if (!confirm(`確定要刪除「${btn.dataset.del}」？此動作無法復原。`)) return;
+      await api('POST', '/api/delete', { filename: btn.dataset.del }); toast('已刪除'); await loadBoard();
+    } else if (btn.dataset.play) play(btn.dataset.play);
+    else if (btn.dataset.preview) openVideo(btn.dataset.preview);
+  }));
+  panel.addEventListener('change', guard(async (e) => {
+    if (e.target.dataset.role) { await api('POST', '/api/role', { file: e.target.dataset.role, role: e.target.value }); await loadBoard(); }
+  }));
+  const zone = $('#drop-zone'), input = $('#file-input');
+  zone.addEventListener('click', () => input.click());
+  input.addEventListener('change', () => uploadFiles(input.files));
+  zone.addEventListener('dragover', (e) => { e.preventDefault(); zone.classList.add('drag'); });
+  zone.addEventListener('dragleave', () => zone.classList.remove('drag'));
+  zone.addEventListener('drop', (e) => { e.preventDefault(); zone.classList.remove('drag'); uploadFiles(e.dataTransfer.files); });
+  $('#manual-start').addEventListener('click', guard(async () => {
+    const audios = $$('#m-audios input:checked').map((i) => i.value);
+    await api('POST', '/api/manual', { image: $('#m-image').value, audios, intro: $('#m-intro').value, outro: $('#m-outro').value });
+    toast(`已排入 ${audios.length} 個轉檔`); pollJobs();
+  }));
+}
+
+function uploadFiles(files) {
+  [...files].forEach((file) => {
+    const item = document.createElement('div'); item.className = 'upload-item'; item.textContent = `${file.name} 0%`;
+    $('#upload-list').prepend(item);
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', '/api/upload');
+    xhr.setRequestHeader('X-Luna-Studio', '1');
+    xhr.setRequestHeader('X-File-Name', encodeURIComponent(file.name));
+    xhr.upload.onprogress = (e) => { if (e.lengthComputable) item.textContent = `${file.name} ${Math.round((e.loaded / e.total) * 100)}%`; };
+    xhr.onload = () => {
+      const ok = xhr.status === 200, data = JSON.parse(xhr.responseText || '{}');
+      item.textContent = ok ? `✓ ${data.filename}` : `✗ ${file.name}：${data.error || xhr.status}`;
+      if (ok) loadBoard();
+    };
+    xhr.send(file);
+  });
+}
+
+// ---------------------------------------------------------------- jobs
+const STATUS = { queued: '排隊中', running: '執行中', done: '完成', failed: '失敗', cancelled: '已取消', skipped: '已略過' };
+function renderJobs(tasks) {
+  if (!tasks.length) { $('#jobs-list').innerHTML = '<div class="empty">沒有工作</div>'; return; }
+  $('#jobs-list').innerHTML = tasks.slice().reverse().map((t) => `<div class="job">
+    <div class="row1"><span>${esc(t.label)}</span><span class="badge ${t.status === 'done' ? 'ok' : t.status === 'failed' ? 'err' : t.status === 'running' ? 'warn' : 'none'}">${STATUS[t.status] || t.status}</span></div>
+    ${t.status === 'running' || t.status === 'queued' ? `<div class="bar"><div style="width:${t.progress.toFixed(1)}%"></div></div>
+      <div class="detail">${t.progress.toFixed(1)}% ${esc(t.detail || '')} ${esc(t.speed || '')}
+      <button class="icon" data-cancel="${esc(t.id)}" title="取消">✕</button></div>` : ''}
+    ${t.error ? `<div class="error">${esc(t.error)}</div>` : ''}
+    ${t.result && t.result.warnings && t.result.warnings.length ? `<div class="detail">⚠ ${t.result.warnings.map(esc).join('<br>')}</div>` : ''}
+  </div>`).join('');
+}
+
+async function pollJobs() {
+  clearTimeout(pollJobs._t);
+  try {
+    const data = await api('GET', '/api/jobs');
+    renderJobs(data.tasks);
+    const done = data.tasks.filter((t) => t.status !== 'queued' && t.status !== 'running').length;
+    if (done !== App.lastDone) { App.lastDone = done; loadBoard().catch(() => {}); }
+    App.jobsBusy = data.busy;
+  } catch (e) { /* server restarting */ }
+  pollJobs._t = setTimeout(pollJobs, App.jobsBusy ? 1000 : 4000);
+}
+
+function initJobs() {
+  $('#jobs-list').addEventListener('click', guard(async (e) => {
+    const btn = e.target.closest('button[data-cancel]'); if (!btn) return;
+    await api('POST', '/api/jobs/cancel', { id: btn.dataset.cancel }); pollJobs();
+  }));
+  $('#jobs-cancel').addEventListener('click', guard(async () => { if (confirm('取消所有排隊與執行中的工作？')) { await api('POST', '/api/jobs/cancel', {}); pollJobs(); } }));
+  $('#jobs-clear').addEventListener('click', guard(async () => { await api('POST', '/api/jobs/clear', {}); pollJobs(); }));
+}
+
+// ---------------------------------------------------------------- settings
+const SETTING_FIELDS = {
+  render: ['resolution', 'fps', 'preset', 'crf', 'pad_color', 'audio_bitrate'],
+  music: ['intro_mode', 'intro_seconds', 'intro_fade', 'outro_fade_in', 'gap_seconds', 'volume_db'],
+};
+async function loadSettings() {
+  App.settings = await api('GET', '/api/settings');
+  for (const [group, keys] of Object.entries(SETTING_FIELDS)) keys.forEach((k) => { $(`#s-${group}-${k}`).value = App.settings[group][k]; });
+  $('#s-music_exts').value = App.settings.music_exts.join(', ');
+  document.dispatchEvent(new CustomEvent('settings-loaded'));
+}
+function initSettings() {
+  $('#settings-save').addEventListener('click', guard(async () => {
+    const patch = { render: {}, music: {} };
+    for (const [group, keys] of Object.entries(SETTING_FIELDS)) keys.forEach((k) => {
+      const el = $(`#s-${group}-${k}`); patch[group][k] = el.type === 'number' ? Number(el.value) : el.value;
+    });
+    patch.render.fps = Number(patch.render.fps);
+    patch.music_exts = $('#s-music_exts').value.split(',').map((s) => s.trim().toLowerCase()).filter(Boolean).map((s) => (s.startsWith('.') ? s : '.' + s));
+    await api('POST', '/api/settings', { patch }); toast('設定已儲存'); await loadSettings(); await loadBoard();
+  }));
+}
+
+// ---------------------------------------------------------------- boot
+window.LunaStudio = { api, $, $$, esc, toast, guard, fileUrl, loadBoard, pollJobs, App };
+document.addEventListener('DOMContentLoaded', guard(async () => {
+  initTabs(); initBoard(); initFiles(); initJobs(); initSettings(); initModal();
+  await loadWorkdirs(); await loadSettings(); await loadBoard(); pollJobs();
+}));

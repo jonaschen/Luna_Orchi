@@ -55,6 +55,10 @@ class ServerApiTest(ServerTestBase):
         status, body, headers = self.request("GET", "/")
         self.assertEqual(status, 200)
         self.assertIn(b"Luna Studio", body)
+        status, js, _ = self.request("GET", "/static/app.js")
+        self.assertEqual(status, 200)
+        status, _, _ = self.request("GET", "/static/../server.py")
+        self.assertEqual(status, 404)
 
     def test_workdir_and_board(self):
         status, data = self.json("POST", "/api/workdir", {"path": "s1"})

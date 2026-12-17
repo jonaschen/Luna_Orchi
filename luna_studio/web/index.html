@@ -1,1 +1,153 @@
-<!DOCTYPE html><title>Luna Studio</title>
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Luna Studio</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header class="header">
+  <div class="logo-area"><span class="logo-icon">🎙️</span><span class="logo-title">Luna Studio</span></div>
+  <nav class="tabs" id="tabs">
+    <button data-tab="board" class="active">🎬 集數看板</button>
+    <button data-tab="files">🗂️ 檔案與手動轉檔</button>
+    <button data-tab="settings">⚙️ 設定</button>
+  </nav>
+  <div class="workdir">
+    <label for="workdir-select">📂</label>
+    <select id="workdir-select"></select>
+    <button class="ghost" id="refresh-btn" title="重新整理">⟳</button>
+  </div>
+</header>
+
+<div class="layout">
+<main>
+  <!-- ============ BOARD ============ -->
+  <section class="tab-panel active" id="tab-board">
+    <details class="card" id="folder-card">
+      <summary class="card-title">📁 此資料夾的系列設定 <span class="muted" id="folder-summary"></span></summary>
+      <div class="grid-2">
+        <label>系列名稱<input id="f-series_name" placeholder="例：露娜與八茶"></label>
+        <label>故事稿資料夾（相對於根目錄）<input id="f-scripts_dir" list="dir-list" placeholder="例：North_of_Echoes_EP01-24_Complete/分集正文"></label>
+        <label>預設圖片<select id="f-default_image"></select></label>
+        <label>同集音樂自動用於
+          <select id="f-auto_music">
+            <option value="outro">片尾</option><option value="intro">片頭</option>
+            <option value="both">片頭＋片尾</option><option value="none">不自動使用</option>
+          </select></label>
+        <label>預設片頭音樂<select id="f-default_intro"></select></label>
+        <label>預設片尾音樂<select id="f-default_outro"></select></label>
+      </div>
+      <datalist id="dir-list"></datalist>
+      <button class="primary small" id="folder-save">儲存系列設定</button>
+    </details>
+
+    <div class="card">
+      <div class="toolbar">
+        <div class="card-title">📖 故事集數 <span class="muted" id="story-count"></span></div>
+        <div class="toolbar-actions">
+          <label class="check"><input type="checkbox" id="show-hidden"> 顯示隱藏</label>
+          <label class="check"><input type="checkbox" id="only-todo"> 只看未完成</label>
+          <button class="primary" id="render-selected">▶ 渲染選取</button>
+        </div>
+      </div>
+      <table class="board" id="story-table">
+        <thead><tr>
+          <th><input type="checkbox" id="select-all-stories"></th><th>集數</th><th>旁白音檔</th>
+          <th>圖片</th><th>片頭</th><th>片尾</th><th>狀態</th><th></th>
+        </tr></thead>
+        <tbody></tbody>
+      </table>
+      <div class="empty" id="story-empty">此資料夾沒有旁白音檔（.m4a/.wav）。可到「檔案」分頁上傳，或切換資料夾。</div>
+    </div>
+
+    <div class="card">
+      <div class="toolbar">
+        <div class="card-title">🎵 主題曲（單獨音樂影片）<span class="muted" id="music-count"></span></div>
+        <div class="toolbar-actions"><button class="primary" id="render-music-selected">▶ 渲染選取</button></div>
+      </div>
+      <table class="board" id="music-table">
+        <thead><tr><th><input type="checkbox" id="select-all-music"></th><th>集數</th><th>音樂</th><th>圖片</th><th>狀態</th><th></th></tr></thead>
+        <tbody></tbody>
+      </table>
+      <div class="empty" id="music-empty">沒有音樂檔（預設 .mp3 視為主題曲，可在「檔案」分頁調整角色）。</div>
+    </div>
+  </section>
+
+  <!-- ============ FILES ============ -->
+  <section class="tab-panel" id="tab-files">
+    <div class="card">
+      <div class="card-title">📤 上傳到目前資料夾</div>
+      <div class="drop-zone" id="drop-zone">拖曳音檔、圖片到這裡，或點擊選擇<input type="file" id="file-input" multiple hidden></div>
+      <div id="upload-list"></div>
+    </div>
+    <div class="grid-2">
+      <div class="card"><div class="card-title">🖼️ 圖片</div><div id="images-list" class="file-list"></div></div>
+      <div class="card"><div class="card-title">🎧 音檔 <span class="muted">（角色：旁白／主題曲／忽略）</span></div><div id="audios-list" class="file-list"></div></div>
+    </div>
+    <div class="card">
+      <div class="card-title">🛠️ 手動轉檔（一張圖配多個音檔，舊版模式）</div>
+      <div class="grid-2">
+        <label>背景圖片<select id="m-image"></select></label>
+        <div class="grid-2">
+          <label>片頭<select id="m-intro"></select></label>
+          <label>片尾<select id="m-outro"></select></label>
+        </div>
+      </div>
+      <div id="m-audios" class="checklist"></div>
+      <button class="primary" id="manual-start">▶ 開始轉檔</button>
+    </div>
+    <div class="card"><div class="card-title">🎬 輸出影片</div><div id="videos-list" class="file-list"></div></div>
+  </section>
+
+  <!-- ============ SETTINGS ============ -->
+  <section class="tab-panel" id="tab-settings">
+    <div class="card">
+      <div class="card-title">🎞️ 影片輸出</div>
+      <div class="grid-3">
+        <label>解析度<select id="s-render-resolution">
+          <option value="1920x1080">1080p (1920x1080)</option><option value="1280x720">720p (1280x720)</option>
+          <option value="3840x2160">4K (3840x2160)</option><option value="1080x1920">直式 Shorts (1080x1920)</option></select></label>
+        <label>FPS<select id="s-render-fps"><option>1</option><option>2</option><option>5</option><option>10</option><option>24</option><option>30</option></select></label>
+        <label>編碼速度 preset<select id="s-render-preset">
+          <option>ultrafast</option><option>superfast</option><option>veryfast</option><option>faster</option>
+          <option>fast</option><option>medium</option><option>slow</option></select></label>
+        <label>畫質 CRF（越小越清晰）<input type="number" id="s-render-crf" min="0" max="51"></label>
+        <label>邊框顏色<input id="s-render-pad_color"></label>
+        <label>音訊位元率<input id="s-render-audio_bitrate"></label>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-title">🎵 主題曲混音</div>
+      <div class="grid-3">
+        <label>片頭模式<select id="s-music-intro_mode"><option value="clip">擷取前段＋淡出</option><option value="full">整首</option></select></label>
+        <label>片頭擷取秒數<input type="number" step="1" id="s-music-intro_seconds"></label>
+        <label>片頭淡出秒數<input type="number" step="0.5" id="s-music-intro_fade"></label>
+        <label>片尾淡入秒數<input type="number" step="0.5" id="s-music-outro_fade_in"></label>
+        <label>段落間靜音秒數<input type="number" step="0.1" id="s-music-gap_seconds"></label>
+        <label>音樂音量（dB，負數較小聲）<input type="number" step="1" id="s-music-volume_db"></label>
+      </div>
+      <label>視為「主題曲」的副檔名（逗號分隔）<input id="s-music_exts"></label>
+    </div>
+    <button class="primary" id="settings-save">儲存設定</button>
+  </section>
+</main>
+
+<aside class="jobs card" id="jobs-panel">
+  <div class="toolbar"><div class="card-title">⏳ 工作佇列</div>
+    <div><button class="ghost small" id="jobs-clear">清除完成</button><button class="danger small" id="jobs-cancel">全部取消</button></div></div>
+  <div id="jobs-list"><div class="empty">沒有工作</div></div>
+  <audio id="player" controls></audio>
+  <div class="muted small" id="player-name"></div>
+</aside>
+</div>
+
+<div class="modal" id="video-modal"><div class="modal-body">
+  <button class="modal-close" id="modal-close">×</button>
+  <video id="preview-video" controls></video><div id="modal-title"></div>
+</div></div>
+<div class="toast" id="toast"></div>
+<script src="/static/app.js"></script>
+</body>
+</html>
