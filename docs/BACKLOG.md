@@ -1,0 +1,50 @@
+# Luna Studio — Product Backlog & Sprint Board
+
+Product goal: 把「故事稿 → NotebookLM（語音＋圖片）→（選擇性）Gemini 主題曲 → MP4 → YouTube」
+流程中的重複步驟自動化。媒體檔不進 git（repo 是公開的）。
+
+Status legend: `[ ]` todo · `[~]` in progress · `[x]` done（附 commit）
+
+## Decisions (from product owner, 2026-12-18)
+- 音樂用法：片頭、片尾（既有）、主題曲單獨做成音樂影片。（不做背景音樂墊底）
+- YouTube：用 YouTube Data API 自動上傳，預設 private，由使用者在 YouTube Studio 公開。
+- Repo 只放工具程式碼；故事稿／媒體／OAuth 金鑰一律排除（.gitignore 白名單）。
+- NotebookLM：半自動 — 工具挑稿、複製提示詞；下載後從 ~/Downloads 匯入並依 EP 編號歸檔。
+
+## Sprint 1 — Foundation (TDD core, keep old features working)
+- [ ] S1-1 `luna_studio/` package skeleton, `podcast_ui.py` stays the launcher; unittest runner (`python3 -m unittest`)
+- [ ] S1-2 Filename parser: EP / Part / 第X部 / roman numerals → episode key + title (tests first)
+- [ ] S1-3 Media probe with cache (single ffprobe call, keyed by size+mtime)
+- [ ] S1-4 Render command builder: image + [intro clip w/ fade] + narration + [outro], volume, gaps, aac copy fast-path, +faststart, input validation (tests first)
+- [ ] S1-5 Job queue (sequential worker, progress, cancel, dependencies), renders to `.partial.mp4` then atomic rename
+- [ ] S1-6 ThreadingHTTPServer, bind 127.0.0.1 by default (`--host`, `--port`, `--dir`), legacy endpoints preserved
+
+## Sprint 2 — Episode Board
+- [ ] S2-1 Project state `.luna_studio.json` per work folder (overrides, roles, upload records), atomic save
+- [ ] S2-2 Board builder: one row per narration file, auto-match image/music by key, candidates + overrides
+- [ ] S2-3 Work-folder switcher (sub-folders of root only, path-safety tests)
+- [ ] S2-4 UI: board tab, batch render with per-episode image
+
+## Sprint 3 — Music
+- [ ] S3-1 Folder defaults: default intro / outro / image, auto-music mode (outro|intro|both|none)
+- [ ] S3-2 Music rows → standalone music video render
+- [ ] S3-3 Settings: intro clip length, fade, volume dB, gap
+
+## Sprint 4 — NotebookLM & Import
+- [ ] S4-1 Script scanner (md files with EP keys; H1 title + subtitle extraction)
+- [ ] S4-2 NotebookLM tab: copy script / copy prompt template / mark as sent
+- [ ] S4-3 Downloads importer: scan recent media, role guess, rename `EPxx 標題.ext`, move/copy, no overwrite
+
+## Sprint 5 — YouTube
+- [ ] S5-1 Metadata templates (title ≤100 chars, `< >` stripped, description ≤5000 bytes) with placeholders (tests first)
+- [ ] S5-2 OAuth (client_secret in ~/.config/luna_studio, token chmod 600), status endpoint
+- [ ] S5-3 Resumable upload with retry, thumbnail (1280x720 ≤2MB), playlist insert, record video id; duplicate-upload guard
+- [ ] S5-4 UI: metadata editor modal, render+upload chain, account panel
+
+## Sprint 6 — Hardening & Docs
+- [ ] S6-1 README (setup, Google Cloud OAuth steps, quota & unverified-app private-lock caveat)
+- [ ] S6-2 End-to-end smoke test with synthetic media
+- [ ] S6-3 Review pass (/code-review), fix findings
+
+## Sprint log
+(每個 sprint 結束時記錄：完成項目、測試數、遺留問題)
