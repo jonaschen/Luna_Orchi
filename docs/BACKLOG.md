@@ -37,13 +37,13 @@ Status legend: `[ ]` todo · `[~]` in progress · `[x]` done（附 commit）
 - [x] S4-3 Downloads importer: scan recent media, role guess, rename `EPxx 標題.ext`, move/copy, no overwrite (720c0f7)
 
 ## Sprint 5 — YouTube
-- [ ] S5-1 Metadata templates (title ≤100 chars, `< >` stripped, description ≤5000 bytes) with placeholders (tests first)
-- [ ] S5-2 OAuth (client_secret in ~/.config/luna_studio, token chmod 600), status endpoint
-- [ ] S5-3 Resumable upload with retry, thumbnail (1280x720 ≤2MB), playlist insert, record video id; duplicate-upload guard
-- [ ] S5-4 UI: metadata editor modal, render+upload chain, account panel
+- [x] S5-1 Metadata templates (title ≤100 chars, `< >` stripped, description ≤5000 bytes) with placeholders (tests first) (64ab076)
+- [x] S5-2 OAuth (client_secret in ~/.config/luna_studio, token chmod 600), status endpoint (8f1d547)
+- [x] S5-3 Resumable upload with retry, thumbnail (1280x720 ≤2MB), playlist insert, record video id; duplicate-upload guard (8f1d547)
+- [x] S5-4 UI: metadata editor modal, render+upload chain, account panel (323b6f5)
 
 ## Sprint 6 — Hardening & Docs
-- [ ] S6-1 README (setup, Google Cloud OAuth steps, quota & unverified-app private-lock caveat)
+- [x] S6-1 README (setup, Google Cloud OAuth steps, quota & unverified-app private-lock caveat) (4b3507a)
 - [ ] S6-2 End-to-end smoke test with synthetic media
 - [ ] S6-3 Review pass (/code-review), fix findings
 
@@ -70,3 +70,6 @@ Status legend: `[ ]` todo · `[~]` in progress · `[x]` done（附 commit）
   Next: Sprint 4 (scripts scanner → NotebookLM tab → Downloads importer).
 - Sprint 4 done. Finding from real data: script H1 is sometimes the series name with the episode in an
   `## EPxx` H2 — parser handles all 3 layouts (tests use real examples). Next: Sprint 5 YouTube.
+- Sprint 5 done (YouTube backend tested with fake backend via DIP; real OAuth/upload not yet exercised —
+  needs the user's client_secret.json). Refactor: service split into LibraryMixin / PublishingMixin.
+  S6-1 README done. Next: S6-2 smoke test, S6-3 review, then Sprint 7 (CLI + narration providers).
