@@ -1,0 +1,105 @@
+import os
+import tempfile
+import unittest
+
+from luna_studio.config import SettingsStore
+from luna_studio.service import StudioService
+from tests.media_fixtures import HAS_FFMPEG, make_image, make_tone, touch
+
+
+class ServiceTestBase(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = os.path.join(self.tmp.name, "root")
+        self.season = os.path.join(self.root, "season1")
+        os.makedirs(self.season)
+        self.settings = SettingsStore(os.path.join(self.tmp.name, "cfg"))
+        self.settings.update({"render": {"resolution": "320x180"}})
+        self.svc = StudioService(self.root, self.settings)
+
+    def tearDown(self):
+        self.svc.queue.cancel()
+        self.svc.queue.wait_idle(10)
+        self.tmp.cleanup()
+
+
+class ServiceBasicsTest(ServiceTestBase):
+    def test_workdir_switch_and_persist(self):
+        touch(os.path.join(self.season, "EP01 a.m4a"))
+        self.svc.set_workdir("season1")
+        self.assertEqual(self.svc.workdirs()["current"], "season1")
+        again = StudioService(self.root, self.settings)
+        self.assertEqual(again.workspace.rel_dir, "season1")
+
+    def test_update_row_rejects_unknown_fields(self):
+        with self.assertRaises(ValueError):
+            self.svc.update_row("x.m4a", {"evil": 1})
+
+    def test_update_row_rejects_unknown_files(self):
+        self.svc.set_workdir("season1")
+        touch(os.path.join(self.season, "EP01 a.m4a"))
+        with self.assertRaises(ValueError):
+            self.svc.update_row("EP01 a.m4a", {"image": "../../etc/passwd"})
+
+    def test_delete_and_save_upload(self):
+        self.svc.set_workdir("season1")
+        import io
+        self.svc.save_upload("new.png", io.BytesIO(b"abc"), 3)
+        self.assertTrue(os.path.isfile(os.path.join(self.season, "new.png")))
+        self.svc.delete_file("new.png")
+        self.assertFalse(os.path.exists(os.path.join(self.season, "new.png")))
+        with self.assertRaises(ValueError):
+            self.svc.delete_file("../x")
+
+    def test_upload_does_not_overwrite(self):
+        self.svc.set_workdir("season1")
+        import io
+        touch(os.path.join(self.season, "a.png"), b"old")
+        name = self.svc.save_upload("a.png", io.BytesIO(b"new"), 3)
+        self.assertEqual(name, "a (2).png")
+        with open(os.path.join(self.season, "a.png"), "rb") as f:
+            self.assertEqual(f.read(), b"old")
+
+
+@unittest.skipUnless(HAS_FFMPEG, "ffmpeg not installed")
+class ServiceRenderTest(ServiceTestBase):
+    def setUp(self):
+        super().setUp()
+        make_image(os.path.join(self.season, "EP01 cover.png"))
+        make_tone(os.path.join(self.season, "EP01 故事.m4a"), 2)
+        make_tone(os.path.join(self.season, "EP01 Theme.mp3"), 2, 660, ("-c:a", "libmp3lame"))
+        self.svc.set_workdir("season1")
+
+    def test_board_contains_paired_row(self):
+        board = self.svc.board()
+        row = board["stories"][0]
+        self.assertEqual((row["image"], row["outro"]), ("EP01 cover.png", "EP01 Theme.mp3"))
+        self.assertIn("duration", board["files"]["audios"][0])
+
+    def test_render_story_and_music_video(self):
+        ids = self.svc.enqueue_render(["EP01 故事.m4a", "EP01 Theme.mp3"])
+        self.assertEqual(len(ids), 2)
+        self.assertTrue(self.svc.queue.wait_idle(120))
+        tasks = self.svc.queue.snapshot()
+        self.assertTrue(all(t["status"] == "done" for t in tasks), tasks)
+        self.assertTrue(os.path.isfile(os.path.join(self.season, "EP01 故事.mp4")))
+        self.assertTrue(os.path.isfile(os.path.join(self.season, "EP01 Theme.mp4")))
+        self.assertEqual(self.svc.board()["stories"][0]["render_status"], "done")
+
+    def test_render_without_image_fails_clearly(self):
+        self.svc.update_row("EP01 故事.m4a", {"image": ""})
+        self.svc.enqueue_render(["EP01 故事.m4a"])
+        self.svc.queue.wait_idle(60)
+        task = self.svc.queue.snapshot()[0]
+        self.assertEqual(task["status"], "failed")
+        self.assertIn("圖片", task["error"])
+
+    def test_manual_batch_render(self):
+        ids = self.svc.enqueue_manual("EP01 cover.png", ["EP01 故事.m4a"], intro=None, outro="EP01 Theme.mp3")
+        self.assertEqual(len(ids), 1)
+        self.svc.queue.wait_idle(120)
+        self.assertEqual(self.svc.queue.snapshot()[0]["status"], "done")
+
+
+if __name__ == "__main__":
+    unittest.main()
