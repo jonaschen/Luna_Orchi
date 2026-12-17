@@ -1,0 +1,124 @@
+"""Pure filename parsing: episode keys (part + episode number) and display titles.
+
+No I/O here — everything is unit-tested in tests/test_naming.py.
+"""
+import os
+import re
+from functools import total_ordering
+from dataclasses import dataclass
+from typing import Optional
+
+_CN_DIGITS = {"零": 0, "一": 1, "二": 2, "兩": 2, "三": 3, "四": 4, "五": 5,
+              "六": 6, "七": 7, "八": 8, "九": 9}
+_ROMAN = {"I": 1, "V": 5, "X": 10}
+
+_CN_NUM = "零一二兩三四五六七八九十"
+_PART_RE = re.compile(r"(?<![A-Za-z])par(?:t)?[\s_\-]*(\d{1,2}|[ivx]{1,4})(?![A-Za-z0-9])", re.I)
+_CN_PART_RE = re.compile(rf"第([\d{_CN_NUM}]{{1,3}})部")
+_EP_RE = re.compile(r"(?<![A-Za-z])ep(?:isode)?[\s_\-.]*(\d{1,3})(?!\d)", re.I)
+_CN_EP_RE = re.compile(rf"第([\d{_CN_NUM}]{{1,3}})集")
+_TRIM = " \t_-—–:：.、　|｜"
+
+
+def chinese_to_int(text: str) -> Optional[int]:
+    if text.isdigit():
+        return int(text)
+    if "十" in text:
+        tens, _, ones = text.partition("十")
+        value = (_CN_DIGITS.get(tens, 0) if tens else 1) * 10
+        return value + (_CN_DIGITS.get(ones, 0) if ones else 0)
+    if len(text) == 1 and text in _CN_DIGITS:
+        return _CN_DIGITS[text]
+    return None
+
+
+def roman_to_int(text: str) -> Optional[int]:
+    text = text.upper()
+    if not text or any(c not in _ROMAN for c in text):
+        return None
+    total = 0
+    for i, c in enumerate(text):
+        value = _ROMAN[c]
+        if i + 1 < len(text) and _ROMAN[text[i + 1]] > value:
+            total -= value
+        else:
+            total += value
+    return total
+
+
+@total_ordering
+@dataclass(frozen=True)
+class EpisodeKey:
+    part: Optional[int]
+    ep: int
+
+    def _sort_tuple(self):
+        return (self.part or 0, self.ep)
+
+    def __lt__(self, other):
+        return self._sort_tuple() < other._sort_tuple()
+
+    @property
+    def label(self) -> str:
+        return f"EP{self.ep:02d}"
+
+    @property
+    def id(self) -> str:
+        return f"P{self.part}-{self.label}" if self.part else self.label
+
+    @classmethod
+    def from_id(cls, key_id: str) -> Optional["EpisodeKey"]:
+        m = re.fullmatch(r"(?:P(\d+)-)?EP(\d+)", key_id or "")
+        if not m:
+            return None
+        return cls(int(m.group(1)) if m.group(1) else None, int(m.group(2)))
+
+
+@dataclass(frozen=True)
+class NameInfo:
+    filename: str
+    stem: str
+    ext: str
+    key: Optional[EpisodeKey]
+    title: str
+
+
+def _clean_title(text: str) -> str:
+    text = re.sub(r"_+", " ", text)
+    text = re.sub(r"\s+", " ", text)
+    return text.strip(_TRIM)
+
+
+def _find_part(stem: str) -> Optional[int]:
+    m = _CN_PART_RE.search(stem)
+    if m:
+        return chinese_to_int(m.group(1))
+    m = _PART_RE.search(stem)
+    if m:
+        raw = m.group(1)
+        return int(raw) if raw.isdigit() else roman_to_int(raw)
+    return None
+
+
+def parse_name(filename: str) -> NameInfo:
+    base = os.path.basename(filename)
+    stem, ext = os.path.splitext(base)
+    ext = ext.lower()
+
+    ep_match = _EP_RE.search(stem)
+    ep_value = int(ep_match.group(1)) if ep_match else None
+    if ep_match is None:
+        ep_match = _CN_EP_RE.search(stem)
+        ep_value = chinese_to_int(ep_match.group(1)) if ep_match else None
+
+    if ep_match is None or ep_value is None:
+        return NameInfo(base, stem, ext, None, _clean_title(stem))
+
+    key = EpisodeKey(_find_part(stem), ep_value)
+    title = _clean_title(stem[ep_match.end():])
+    if not title:
+        before = _PART_RE.sub("", stem[:ep_match.start()])
+        before = _CN_PART_RE.sub("", before)
+        before = re.sub(r"(?i)^\s*new\b", "", before)
+        title = _clean_title(before)
+    return NameInfo(base, stem, ext, key, title)
