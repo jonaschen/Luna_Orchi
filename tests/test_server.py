@@ -1,0 +1,137 @@
+import json
+import os
+import tempfile
+import threading
+import time
+import unittest
+import urllib.error
+import urllib.request
+
+from luna_studio.config import SettingsStore
+from luna_studio.server import make_server
+from luna_studio.service import StudioService
+from tests.media_fixtures import HAS_FFMPEG, make_image, make_tone, touch
+
+
+class ServerTestBase(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = os.path.join(self.tmp.name, "root")
+        self.season = os.path.join(self.root, "s1")
+        os.makedirs(self.season)
+        touch(os.path.join(self.season, "EP01 a.m4a"))
+        self.svc = StudioService(self.root, SettingsStore(os.path.join(self.tmp.name, "cfg")))
+        self.svc.settings.update({"render": {"resolution": "320x180"}})
+        self.httpd = make_server(self.svc, "127.0.0.1", 0)
+        self.port = self.httpd.server_address[1]
+        threading.Thread(target=self.httpd.serve_forever, daemon=True).start()
+
+    def tearDown(self):
+        self.httpd.shutdown()
+        self.httpd.server_close()
+        self.svc.queue.cancel()
+        self.svc.queue.wait_idle(10)
+        self.tmp.cleanup()
+
+    def request(self, method, path, body=None, headers=None, raw=None):
+        url = f"http://127.0.0.1:{self.port}{path}"
+        hdrs = {"X-Luna-Studio": "1"}
+        hdrs.update(headers or {})
+        data = raw if raw is not None else (json.dumps(body).encode() if body is not None else None)
+        req = urllib.request.Request(url, data=data, method=method, headers=hdrs)
+        try:
+            with urllib.request.urlopen(req) as resp:
+                return resp.status, resp.read(), dict(resp.headers)
+        except urllib.error.HTTPError as e:
+            return e.code, e.read(), dict(e.headers)
+
+    def json(self, method, path, body=None, **kw):
+        status, data, _ = self.request(method, path, body, **kw)
+        return status, json.loads(data or b"null")
+
+
+class ServerApiTest(ServerTestBase):
+    def test_index_served(self):
+        status, body, headers = self.request("GET", "/")
+        self.assertEqual(status, 200)
+        self.assertIn(b"Luna Studio", body)
+
+    def test_workdir_and_board(self):
+        status, data = self.json("POST", "/api/workdir", {"path": "s1"})
+        self.assertEqual(status, 200)
+        status, board = self.json("GET", "/api/board")
+        self.assertEqual(board["stories"][0]["id"], "EP01 a.m4a")
+
+    def test_bad_workdir_400(self):
+        status, data = self.json("POST", "/api/workdir", {"path": "../.."})
+        self.assertEqual(status, 400)
+        self.assertIn("error", data)
+
+    def test_post_requires_custom_header(self):
+        status, _, _ = self.request("POST", "/api/workdir", {"path": "s1"}, headers={"X-Luna-Studio": ""})
+        self.assertEqual(status, 403)
+
+    def test_foreign_host_rejected(self):
+        status, _, _ = self.request("GET", "/api/board", headers={"Host": "evil.example:80"})
+        self.assertEqual(status, 403)
+
+    def test_row_update_and_role(self):
+        self.json("POST", "/api/workdir", {"path": "s1"})
+        status, _ = self.json("POST", "/api/row", {"id": "EP01 a.m4a", "patch": {"hidden": True}})
+        self.assertEqual(status, 200)
+        _, board = self.json("GET", "/api/board")
+        self.assertTrue(board["stories"][0]["hidden"])
+        status, _ = self.json("POST", "/api/role", {"file": "EP01 a.m4a", "role": "music"})
+        _, board = self.json("GET", "/api/board")
+        self.assertEqual(board["music"][0]["id"], "EP01 a.m4a")
+
+    def test_upload_delete_and_range(self):
+        self.json("POST", "/api/workdir", {"path": "s1"})
+        status, data = self.json("POST", "/api/upload", raw=b"0123456789",
+                                 headers={"X-File-Name": "%E5%9C%96.png"})
+        self.assertEqual((status, data["filename"]), (200, "圖.png"))
+        status, body, headers = self.request("GET", "/files/%E5%9C%96.png", headers={"Range": "bytes=2-4"})
+        self.assertEqual((status, body), (206, b"234"))
+        self.assertEqual(headers["Content-Range"], "bytes 2-4/10")
+        status, body, _ = self.request("GET", "/files/%E5%9C%96.png", headers={"Range": "bytes=7-"})
+        self.assertEqual(body, b"789")
+        status, _ = self.json("POST", "/api/delete", {"filename": "圖.png"})
+        self.assertEqual(status, 200)
+        status, _, _ = self.request("GET", "/files/%E5%9C%96.png")
+        self.assertEqual(status, 404)
+
+    def test_files_traversal_blocked(self):
+        status, _, _ = self.request("GET", "/files/..%2F..%2Fetc%2Fpasswd")
+        self.assertIn(status, (400, 404))
+
+    def test_settings_roundtrip(self):
+        status, s = self.json("GET", "/api/settings")
+        self.assertEqual(s["render"]["resolution"], "320x180")
+        status, err = self.json("POST", "/api/settings", {"patch": {"render": {"crf": 99}}})
+        self.assertEqual(status, 400)
+
+    def test_unknown_route_404(self):
+        status, _, _ = self.request("GET", "/api/nope")
+        self.assertEqual(status, 404)
+
+
+@unittest.skipUnless(HAS_FFMPEG, "ffmpeg not installed")
+class ServerRenderTest(ServerTestBase):
+    def test_render_via_api(self):
+        os.remove(os.path.join(self.season, "EP01 a.m4a"))
+        make_tone(os.path.join(self.season, "EP01 a.m4a"), 2)
+        make_image(os.path.join(self.season, "EP01 a.png"))
+        self.json("POST", "/api/workdir", {"path": "s1"})
+        status, data = self.json("POST", "/api/render", {"ids": ["EP01 a.m4a"]})
+        self.assertEqual(status, 200)
+        deadline = time.time() + 60
+        while time.time() < deadline:
+            _, jobs = self.json("GET", "/api/jobs")
+            if jobs["tasks"] and jobs["tasks"][0]["status"] not in ("queued", "running"):
+                break
+            time.sleep(0.1)
+        self.assertEqual(jobs["tasks"][0]["status"], "done", jobs)
+
+
+if __name__ == "__main__":
+    unittest.main()
