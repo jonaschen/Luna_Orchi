@@ -18,18 +18,18 @@ Status legend: `[ ]` todo · `[~]` in progress · `[x]` done（附 commit）
 - [x] S1-3 Media probe with cache (single ffprobe call, keyed by size+mtime) (c40e5b9)
 - [x] S1-4 Render command builder: image + [intro clip w/ fade] + narration + [outro], volume, gaps, aac copy fast-path, +faststart, input validation (tests first) (c40e5b9)
 - [x] S1-5 Job queue (sequential worker, progress, cancel, dependencies), renders to `.partial.mp4` then atomic rename (c4c0190)
-- [~] S1-6 ThreadingHTTPServer, bind 127.0.0.1 by default (`--host`, `--port`, `--dir`), legacy endpoints preserved
+- [x] S1-6 ThreadingHTTPServer, bind 127.0.0.1 by default (`--host`, `--port`, `--dir`), legacy endpoints preserved (942ae75)
 
 ## Sprint 2 — Episode Board
 - [x] S2-1 Project state `.luna_studio.json` per work folder (overrides, roles, upload records), atomic save (e230a76)
 - [x] S2-2 Board builder: one row per narration file, auto-match image/music by key, candidates + overrides (e230a76)
 - [x] S2-3 Work-folder switcher (sub-folders of root only, path-safety tests) (5698ca5)
-- [ ] S2-4 UI: board tab, batch render with per-episode image
+- [x] S2-4 UI: board tab, batch render with per-episode image (2821f27)
 
 ## Sprint 3 — Music
-- [ ] S3-1 Folder defaults: default intro / outro / image, auto-music mode (outro|intro|both|none)
-- [ ] S3-2 Music rows → standalone music video render
-- [ ] S3-3 Settings: intro clip length, fade, volume dB, gap
+- [x] S3-1 Folder defaults: default intro / outro / image, auto-music mode (outro|intro|both|none) (2821f27)
+- [x] S3-2 Music rows → standalone music video render (2821f27)
+- [x] S3-3 Settings: intro clip length, fade, volume dB, gap (2821f27)
 
 ## Sprint 4 — NotebookLM & Import
 - [ ] S4-1 Script scanner (md files with EP keys; H1 title + subtitle extraction)
@@ -65,3 +65,6 @@ Status legend: `[ ]` todo · `[~]` in progress · `[x]` done（附 commit）
 - 2026-12-18 session 1: S1-1..S1-5, S2-1..S2-3 done, 90 tests green (incl. real-ffmpeg integration).
   Re-ordered: board/state logic (S2-1/2) done before the HTTP server so S1-6 is built once on the final model.
   Next: S1-6 server + S2-4 UI together.
+- 2026-12-18 session 1 (cont.): Sprints 1–3 done, all tests green. UI verified with headless Chrome on real
+  folder backup/260911 (read-only). Service layer (service.py) is shared by HTTP and the future CLI.
+  Next: Sprint 4 (scripts scanner → NotebookLM tab → Downloads importer).
