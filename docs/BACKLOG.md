@@ -45,7 +45,7 @@ Status legend: `[ ]` todo · `[~]` in progress · `[x]` done（附 commit）
 ## Sprint 6 — Hardening & Docs
 - [x] S6-1 README (setup, Google Cloud OAuth steps, quota & unverified-app private-lock caveat) (4b3507a)
 - [x] S6-2 End-to-end smoke test with synthetic media (101c13d)
-- [~] S6-3 Review pass (/code-review), fix findings
+- [x] S6-3 Review pass (/code-review), fix findings (af519ad)
 
 ## Sprint 7 — Automation hooks (for the story skill)
 - [x] S7-1 CLI `python3 -m luna_studio` (board / render / upload / import) with JSON output, same core as web UI (fdd7e07)
@@ -76,3 +76,7 @@ Status legend: `[ ]` todo · `[~]` in progress · `[x]` done（附 commit）
 - S6-2 + Sprint 7 done: CLI with JSON/exit codes, narration providers (notebooklm manual, command:<name>
   generic TTS CLI), `daily` pipeline. S6-3 code review running. Next: apply review fixes, then Sprint 8
   (story-bible skill) — needs PO input on bible location/format before starting.
+- S6-3 done: /code-review medium found 12 issues (11 important, 1 security nit); all fixed TDD-style with one
+  regression test each (tests/test_review_fixes.py). 192 tests green.
+  BLOCKED: Sprint 8 waits for the PO's answer on where the world bible lives. Scheduled sessions should NOT
+  start S8 without that answer; do only small hardening tasks or report status.
