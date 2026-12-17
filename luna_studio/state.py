@@ -19,6 +19,7 @@ DEFAULT_FOLDER = {
     "tags": "",
     "title_template": "",
     "description_template": "",
+    "narration_provider": "notebooklm",
 }
 
 

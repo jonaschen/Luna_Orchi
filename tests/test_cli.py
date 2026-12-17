@@ -105,3 +105,23 @@ class CliRenderTest(CliTestBase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class CliDailyTest(CliTestBase):
+    def test_providers_and_daily_manual(self):
+        stories = os.path.join(self.root, "stories")
+        os.makedirs(stories)
+        with open(os.path.join(stories, "EP01_a.md"), "w", encoding="utf-8") as f:
+            f.write("# EP01 開始\n")
+        self.run_cli("folder", "--workdir", "s1", "--set", "scripts_dir=stories")
+        code, data = self.run_json("providers")
+        self.assertEqual(data["providers"][0]["id"], "notebooklm")
+        code, data = self.run_json("daily", "--workdir", "s1", "EP01_a.md")
+        self.assertEqual(code, 3)
+        self.assertEqual(data["status"], "needs_narration")
+
+    def test_invalid_command_provider_rejected_by_settings(self):
+        from luna_studio.config import SettingsStore
+        with self.assertRaises(ValueError):
+            SettingsStore(os.environ["LUNA_STUDIO_HOME"]).update(
+                {"narration_commands": {"x": {"argv": "say {output}"}}})

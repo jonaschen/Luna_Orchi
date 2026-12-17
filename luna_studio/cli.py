@@ -9,8 +9,10 @@
     python3 -m luna_studio meta    --workdir W ID
     python3 -m luna_studio folder  --workdir W [--set key=value ...]
     python3 -m luna_studio folders
+    python3 -m luna_studio providers                         # narration providers
+    python3 -m luna_studio daily   --workdir W SCRIPT.md [--provider command:x] [--publish-at ISO]
 
-Exit codes: 0 ok, 1 a task failed, 2 bad input.
+Exit codes: 0 ok, 1 a task failed, 2 bad input, 3 waiting for a manual step (e.g. NotebookLM).
 """
 import argparse
 import json
@@ -22,7 +24,8 @@ import webbrowser
 from .config import SettingsStore
 from .service import StudioService, check_dependencies
 
-COMMANDS = ("serve", "board", "render", "publish", "import", "scripts", "meta", "folder", "folders")
+COMMANDS = ("serve", "board", "render", "publish", "import", "scripts", "meta", "folder", "folders",
+            "providers", "daily")
 
 
 def _service(args) -> StudioService:
@@ -168,6 +171,21 @@ def cmd_folders(args):
     return 0
 
 
+def cmd_providers(args):
+    from .narration import available_providers
+    providers = available_providers(_service(args).settings.get())
+    _emit(args, {"providers": providers}, [f"{p['id']:24} {'自動' if p['automatic'] else '手動'}  {p['name']}"
+                                           for p in providers])
+    return 0
+
+
+def cmd_daily(args):
+    result = _service(args).run_daily(args.script, provider_id=args.provider, publish_at=args.publish_at,
+                                      privacy=args.privacy)
+    _emit(args, result, [f"{k}: {v}" for k, v in result.items()])
+    return {"published": 0, "already_published": 0, "needs_narration": 3}.get(result["status"], 1)
+
+
 # ---- parser ---------------------------------------------------------------
 def build_parser():
     common = argparse.ArgumentParser(add_help=False)
@@ -221,6 +239,14 @@ def build_parser():
     p.set_defaults(func=cmd_folder)
 
     sub.add_parser("folders", parents=[common], help="列出可用的工作資料夾").set_defaults(func=cmd_folders)
+    sub.add_parser("providers", parents=[common], help="列出旁白產生方式").set_defaults(func=cmd_providers)
+
+    p = sub.add_parser("daily", parents=[common, folder], help="每日一集：稿件→旁白→渲染→上傳")
+    p.add_argument("script", help="故事稿（相對於系列設定的故事稿資料夾）")
+    p.add_argument("--provider", help="旁白產生方式（預設：系列設定）")
+    p.add_argument("--publish-at", help="排程公開時間，ISO 格式，例如 2026-12-20T20:00:00+08:00")
+    p.add_argument("--privacy", choices=["private", "unlisted", "public"])
+    p.set_defaults(func=cmd_daily)
     return parser
 
 

@@ -13,6 +13,7 @@ from .jobs import JobQueue
 from .media import MediaProbe, format_time
 from .render import AudioSegment, plan_render
 from .library import LibraryMixin, unique_name
+from .pipeline import PipelineMixin
 from .publishing import PublishingMixin, YouTubeFeature
 from .scripts import ScriptsFeature
 from .state import STATE_FILE, ProjectState
@@ -21,7 +22,7 @@ from .workspace import Workspace
 ROW_FIELDS = {"image", "intro", "outro", "script", "hidden", "meta"}
 
 
-class StudioService(LibraryMixin, PublishingMixin):
+class StudioService(LibraryMixin, PublishingMixin, PipelineMixin):
     def __init__(self, root: str, settings: Optional[SettingsStore] = None,
                  probe: Optional[MediaProbe] = None, queue: Optional[JobQueue] = None):
         self.settings = settings or SettingsStore()

@@ -20,6 +20,7 @@ DEFAULT_SETTINGS = {
     "last_workdir": "",
     "downloads_dir": os.path.join(os.path.expanduser("~"), "Downloads"),
     "import_days": 7,
+    "narration_commands": {},
     "notebooklm_prompts": [
         {"name": "語音摘要（說故事）",
          "text": "請用溫柔、緩慢的睡前故事語氣，完整講述《{title}》這一集的故事內容，"
@@ -86,6 +87,9 @@ class SettingsStore:
             merged = _deep_merge(self._data, patch)
             RenderSettings.from_dict(merged["render"]).validate()
             MusicSettings.from_dict(merged["music"]).validate()
+            from .narration import CommandProvider
+            for key, config in (merged.get("narration_commands") or {}).items():
+                CommandProvider(key, config)
             self._data = merged
             os.makedirs(self.dir, mode=0o700, exist_ok=True)
             tmp = self.path + ".tmp"

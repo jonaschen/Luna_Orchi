@@ -1,0 +1,59 @@
+"""Daily-episode pipeline: script → narration (provider) → render → upload (mixed into StudioService)."""
+from .narration import NarrationRequest, NeedsManualStep, get_provider
+
+FINISHED = ("done", "failed", "cancelled", "skipped")
+
+
+class PipelineMixin:
+    """Requires: extensions['scripts'], board, state, settings, workspace, queue, enqueue_render_and_upload."""
+
+    def _story_for(self, key):
+        stories = self.board()["stories"]
+        exact = [r for r in stories if r["key"] == key.id]
+        loose = [r for r in stories if r["key"] and r["ep"] == key.label]
+        found = exact or loose
+        return found[0] if found else None
+
+    def run_daily(self, script_rel: str, provider_id: str = None, publish_at: str = None,
+                  privacy: str = None, timeout: float = 6 * 3600) -> dict:
+        entry = next((e for e in self.extensions["scripts"].entries(self) if e.rel == script_rel), None)
+        if entry is None:
+            raise ValueError(f"找不到稿件：{script_rel}（請確認系列設定的故事稿資料夾）")
+        folder = self.state().folder()
+        result = {"script": script_rel, "ep": entry.key.label, "title": entry.title}
+
+        row = self._story_for(entry.key)
+        if row and (row.get("youtube") or {}).get("video_id"):
+            return dict(result, status="already_published", row=row["id"], **row["youtube"])
+        if row is None:
+            provider = get_provider(provider_id or folder.get("narration_provider"), self.settings.get())
+            request = NarrationRequest(entry.path, entry.key.label, entry.title, self.workspace.dir,
+                                       folder.get("series_name", ""))
+            try:
+                provider.generate(request, check_cancel=lambda: None)
+            except NeedsManualStep as exc:
+                return dict(result, status="needs_narration", message=str(exc))
+            row = self._story_for(entry.key)
+            if row is None:
+                raise RuntimeError("旁白已產生，但看板上找不到對應集數")
+        result["row"] = row["id"]
+
+        meta = {}
+        if publish_at:
+            meta["publish_at"] = publish_at
+        if privacy:
+            meta["privacy"] = privacy
+        if meta:
+            self.update_row(row["id"], {"meta": meta})
+            self.preview_metadata(row["id"])  # validate before spending time on rendering
+
+        task_ids = self.enqueue_render_and_upload([row["id"]])
+        if not self.queue.wait_idle(timeout):
+            return dict(result, status="timeout")
+        tasks = [t for t in self.queue.snapshot() if t["id"] in task_ids]
+        failed = [t for t in tasks if t["status"] != "done"]
+        if failed:
+            return dict(result, status="failed", errors=[f"{t['label']}：{t['error'] or t['status']}" for t in failed])
+        upload = tasks[-1]["result"] or {}
+        return dict(result, status="published", video_id=upload.get("video_id"), url=upload.get("url"),
+                    warnings=upload.get("warnings", []))
