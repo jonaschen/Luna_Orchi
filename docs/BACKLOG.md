@@ -32,9 +32,9 @@ Status legend: `[ ]` todo · `[~]` in progress · `[x]` done（附 commit）
 - [x] S3-3 Settings: intro clip length, fade, volume dB, gap (2821f27)
 
 ## Sprint 4 — NotebookLM & Import
-- [ ] S4-1 Script scanner (md files with EP keys; H1 title + subtitle extraction)
-- [ ] S4-2 NotebookLM tab: copy script / copy prompt template / mark as sent
-- [ ] S4-3 Downloads importer: scan recent media, role guess, rename `EPxx 標題.ext`, move/copy, no overwrite
+- [x] S4-1 Script scanner (md files with EP keys; H1 title + subtitle extraction) (720c0f7)
+- [x] S4-2 NotebookLM tab: copy script / copy prompt template / mark as sent (720c0f7)
+- [x] S4-3 Downloads importer: scan recent media, role guess, rename `EPxx 標題.ext`, move/copy, no overwrite (720c0f7)
 
 ## Sprint 5 — YouTube
 - [ ] S5-1 Metadata templates (title ≤100 chars, `< >` stripped, description ≤5000 bytes) with placeholders (tests first)
@@ -68,3 +68,5 @@ Status legend: `[ ]` todo · `[~]` in progress · `[x]` done（附 commit）
 - 2026-12-18 session 1 (cont.): Sprints 1–3 done, all tests green. UI verified with headless Chrome on real
   folder backup/260911 (read-only). Service layer (service.py) is shared by HTTP and the future CLI.
   Next: Sprint 4 (scripts scanner → NotebookLM tab → Downloads importer).
+- Sprint 4 done. Finding from real data: script H1 is sometimes the series name with the episode in an
+  `## EPxx` H2 — parser handles all 3 layouts (tests use real examples). Next: Sprint 5 YouTube.
