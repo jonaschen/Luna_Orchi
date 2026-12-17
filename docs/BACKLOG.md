@@ -44,14 +44,14 @@ Status legend: `[ ]` todo · `[~]` in progress · `[x]` done（附 commit）
 
 ## Sprint 6 — Hardening & Docs
 - [x] S6-1 README (setup, Google Cloud OAuth steps, quota & unverified-app private-lock caveat) (4b3507a)
-- [ ] S6-2 End-to-end smoke test with synthetic media
-- [ ] S6-3 Review pass (/code-review), fix findings
+- [x] S6-2 End-to-end smoke test with synthetic media (101c13d)
+- [~] S6-3 Review pass (/code-review), fix findings
 
 ## Sprint 7 — Automation hooks (for the story skill)
-- [ ] S7-1 CLI `python3 -m luna_studio` (board / render / upload / import) with JSON output, same core as web UI
-- [ ] S7-2 Narration provider interface (Open/Closed): `ManualImportProvider` (NotebookLM) now; future TTS
+- [x] S7-1 CLI `python3 -m luna_studio` (board / render / upload / import) with JSON output, same core as web UI (fdd7e07)
+- [x] S7-2 Narration provider interface (Open/Closed): `ManualImportProvider` (NotebookLM) now; future TTS (c8b3749)
       providers plug in without touching render/upload code. Provider chosen per folder in settings.
-- [ ] S7-3 "Daily episode" pipeline command: script → narration (provider) → render → upload (private / scheduled publishAt)
+- [x] S7-3 "Daily episode" pipeline command: script → narration (provider) → render → upload (private / scheduled publishAt) (c8b3749)
 
 ## Sprint 8 — Story-world skill (Claude Code skill, separate from this tool)
 - [ ] S8-1 Skill `story-bible`: read & maintain world bible (characters, places, canon registry, timeline) from 故事資料庫
@@ -73,3 +73,6 @@ Status legend: `[ ]` todo · `[~]` in progress · `[x]` done（附 commit）
 - Sprint 5 done (YouTube backend tested with fake backend via DIP; real OAuth/upload not yet exercised —
   needs the user's client_secret.json). Refactor: service split into LibraryMixin / PublishingMixin.
   S6-1 README done. Next: S6-2 smoke test, S6-3 review, then Sprint 7 (CLI + narration providers).
+- S6-2 + Sprint 7 done: CLI with JSON/exit codes, narration providers (notebooklm manual, command:<name>
+  generic TTS CLI), `daily` pipeline. S6-3 code review running. Next: apply review fixes, then Sprint 8
+  (story-bible skill) — needs PO input on bible location/format before starting.

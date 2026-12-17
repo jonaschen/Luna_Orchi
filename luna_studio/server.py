@@ -187,6 +187,12 @@ def _import(svc, req):
     return {"imported": svc.import_downloads(req.json().get("items") or [])}
 
 
+@router.add("GET", "/api/providers")
+def _providers(svc, req):
+    from .narration import available_providers
+    return {"providers": available_providers(svc.settings.get())}
+
+
 @router.add("GET", "/api/youtube/status")
 def _yt_status(svc, req):
     status = svc.youtube.auth.status()

@@ -154,6 +154,10 @@ function renderFolder(b) {
   $('#f-default_intro').innerHTML = optionList(audios); $('#f-default_intro').value = f.default_intro || '';
   $('#f-default_outro').innerHTML = optionList(audios); $('#f-default_outro').value = f.default_outro || '';
   ['tags', 'title_template', 'description_template'].forEach((k) => ($('#f-' + k).value = f[k] || ''));
+  api('GET', '/api/providers').then(({ providers }) => {
+    $('#f-narration_provider').innerHTML = providers.map((p) => `<option value="${esc(p.id)}">${esc(p.name)}${p.automatic ? '' : ''}</option>`).join('');
+    $('#f-narration_provider').value = f.narration_provider || 'notebooklm';
+  }).catch(() => {});
   const pl = $('#f-playlist_id');
   if (f.playlist_id && ![...pl.options].some((o) => o.value === f.playlist_id)) pl.insertAdjacentHTML('beforeend', `<option value="${esc(f.playlist_id)}">${esc(f.playlist_id)}</option>`);
   pl.value = f.playlist_id || '';
@@ -207,7 +211,7 @@ function initBoard() {
   }));
   $('#folder-save').addEventListener('click', guard(async () => {
     const patch = {};
-    ['series_name', 'scripts_dir', 'auto_music', 'playlist_id', 'tags', 'title_template', 'description_template']
+    ['series_name', 'scripts_dir', 'auto_music', 'playlist_id', 'narration_provider', 'tags', 'title_template', 'description_template']
       .forEach((k) => (patch[k] = $('#f-' + k).value.trim()));
     ['default_image', 'default_intro', 'default_outro'].forEach((k) => (patch[k] = $('#f-' + k).value || null));
     await api('POST', '/api/folder', { patch }); toast('系列設定已儲存'); await loadBoard();
