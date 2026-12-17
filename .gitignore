@@ -1,0 +1,30 @@
+# 公開 repo：預設忽略一切（故事稿、音檔、圖片、影片、備份），只放行工具程式碼
+/*
+!/.gitignore
+!/podcast_ui.py
+!/m4a_to_video.py
+!/luna_studio/
+!/tests/
+!/docs/
+!/README.md
+!/requirements.txt
+!/requirements-dev.txt
+!/run.sh
+!/CLAUDE.md
+
+# 即使在放行的資料夾內，也絕不提交媒體、金鑰與暫存
+*.m4a
+*.mp3
+*.wav
+*.mp4
+*.png
+*.jpg
+*.jpeg
+*.webp
+*.epub
+client_secret*.json
+*token*.json
+.luna_studio.json
+__pycache__/
+*.pyc
+.venv/
