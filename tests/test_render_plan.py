@@ -1,0 +1,141 @@
+import unittest
+
+from luna_studio.render import (AudioSegment, MusicSettings, RenderSettings,
+                                plan_render)
+
+
+def seg(path, duration, codec="aac"):
+    return AudioSegment(path=path, duration=duration, codec=codec)
+
+
+def filter_of(cmd):
+    return cmd[cmd.index("-filter_complex") + 1]
+
+
+def t_of(cmd):
+    return float(cmd[cmd.index("-t") + 1])
+
+
+class SimpleRenderTest(unittest.TestCase):
+    def test_aac_narration_only_copies_audio(self):
+        plan = plan_render("bg.png", seg("ep.m4a", 600.0), "ep.mp4", RenderSettings(), MusicSettings())
+        cmd = plan.cmd
+        self.assertEqual(cmd[0], "ffmpeg")
+        self.assertIn("copy", cmd[cmd.index("-c:a") + 1])
+        self.assertEqual(cmd[-1], "ep.mp4")
+        self.assertEqual(plan.total_duration, 600.0)
+        self.assertEqual(t_of(cmd), 600.0)
+        self.assertIn("+faststart", cmd)
+        self.assertIn("stillimage", cmd)
+
+    def test_non_aac_narration_is_encoded(self):
+        plan = plan_render("bg.png", seg("ep.wav", 10.0, "pcm_s16le"), "ep.mp4", RenderSettings(), MusicSettings())
+        self.assertEqual(plan.cmd[plan.cmd.index("-c:a") + 1], "aac")
+        self.assertIn("256k", plan.cmd)
+
+    def test_video_filter_scales_and_pads(self):
+        r = RenderSettings(resolution="1280x720", pad_color="#112233")
+        plan = plan_render("bg.png", seg("ep.m4a", 5.0), "ep.mp4", r, MusicSettings())
+        f = filter_of(plan.cmd)
+        self.assertIn("scale=1280:720:force_original_aspect_ratio=decrease", f)
+        self.assertIn("pad=1280:720", f)
+        self.assertIn("color=#112233", f)
+
+    def test_inputs_order(self):
+        plan = plan_render("bg.png", seg("ep.m4a", 5.0), "ep.mp4", RenderSettings(), MusicSettings())
+        inputs = [plan.cmd[i + 1] for i, a in enumerate(plan.cmd) if a == "-i"]
+        self.assertEqual(inputs, ["bg.png", "ep.m4a"])
+
+
+class MusicRenderTest(unittest.TestCase):
+    def test_outro_concat(self):
+        m = MusicSettings(gap_seconds=1.0, volume_db=0)
+        plan = plan_render("bg.png", seg("ep.m4a", 600.0), "ep.mp4", RenderSettings(), m,
+                           outro=seg("theme.mp3", 120.0, "mp3"))
+        inputs = [plan.cmd[i + 1] for i, a in enumerate(plan.cmd) if a == "-i"]
+        self.assertEqual(inputs, ["bg.png", "ep.m4a", "theme.mp3"])
+        f = filter_of(plan.cmd)
+        self.assertIn("concat=n=2:v=0:a=1", f)
+        self.assertIn("apad=pad_dur=1", f)
+        self.assertEqual(plan.total_duration, 721.0)
+        self.assertEqual(plan.cmd[plan.cmd.index("-c:a") + 1], "aac")
+
+    def test_intro_clip_with_fade(self):
+        m = MusicSettings(intro_mode="clip", intro_seconds=20, intro_fade=3, gap_seconds=0)
+        plan = plan_render("bg.png", seg("ep.m4a", 600.0), "ep.mp4", RenderSettings(), m,
+                           intro=seg("theme.mp3", 120.0, "mp3"))
+        f = filter_of(plan.cmd)
+        self.assertIn("atrim=0:20", f)
+        self.assertIn("afade=t=out:st=17:d=3", f)
+        self.assertEqual(plan.total_duration, 620.0)
+        inputs = [plan.cmd[i + 1] for i, a in enumerate(plan.cmd) if a == "-i"]
+        self.assertEqual(inputs, ["bg.png", "theme.mp3", "ep.m4a"])
+
+    def test_intro_shorter_than_clip_uses_own_length(self):
+        m = MusicSettings(intro_mode="clip", intro_seconds=20, intro_fade=3, gap_seconds=0)
+        plan = plan_render("bg.png", seg("ep.m4a", 100.0), "ep.mp4", RenderSettings(), m,
+                           intro=seg("jingle.mp3", 8.0, "mp3"))
+        self.assertEqual(plan.total_duration, 108.0)
+        self.assertIn("afade=t=out:st=5:d=3", filter_of(plan.cmd))
+
+    def test_intro_full_mode_not_trimmed(self):
+        m = MusicSettings(intro_mode="full", gap_seconds=0)
+        plan = plan_render("bg.png", seg("ep.m4a", 100.0), "ep.mp4", RenderSettings(), m,
+                           intro=seg("theme.mp3", 60.0, "mp3"))
+        self.assertNotIn("atrim", filter_of(plan.cmd))
+        self.assertEqual(plan.total_duration, 160.0)
+
+    def test_intro_and_outro(self):
+        m = MusicSettings(intro_mode="full", gap_seconds=0.5)
+        plan = plan_render("bg.png", seg("ep.m4a", 100.0), "ep.mp4", RenderSettings(), m,
+                           intro=seg("a.mp3", 10.0), outro=seg("b.mp3", 20.0))
+        self.assertIn("concat=n=3:v=0:a=1", filter_of(plan.cmd))
+        self.assertEqual(plan.total_duration, 131.0)
+
+    def test_music_volume_applies_to_music_only(self):
+        m = MusicSettings(volume_db=-4, gap_seconds=0)
+        plan = plan_render("bg.png", seg("ep.m4a", 100.0), "ep.mp4", RenderSettings(), m,
+                           outro=seg("b.mp3", 20.0))
+        f = filter_of(plan.cmd)
+        self.assertEqual(f.count("volume=-4dB"), 1)
+        self.assertLess(f.index("[2:a]"), f.index("volume=-4dB"))
+
+    def test_outro_fade_in(self):
+        m = MusicSettings(outro_fade_in=2, gap_seconds=0)
+        plan = plan_render("bg.png", seg("ep.m4a", 100.0), "ep.mp4", RenderSettings(), m,
+                           outro=seg("b.mp3", 20.0))
+        self.assertIn("afade=t=in:st=0:d=2", filter_of(plan.cmd))
+
+
+class ValidationTest(unittest.TestCase):
+    def test_bad_resolution(self):
+        with self.assertRaises(ValueError):
+            RenderSettings(resolution="1920x").validate()
+
+    def test_bad_pad_color(self):
+        with self.assertRaises(ValueError):
+            RenderSettings(pad_color="black;[x]").validate()
+
+    def test_bad_preset(self):
+        with self.assertRaises(ValueError):
+            RenderSettings(preset="ludicrous").validate()
+
+    def test_crf_range(self):
+        with self.assertRaises(ValueError):
+            RenderSettings(crf=60).validate()
+
+    def test_bad_intro_mode(self):
+        with self.assertRaises(ValueError):
+            MusicSettings(intro_mode="loop").validate()
+
+    def test_missing_duration(self):
+        with self.assertRaises(ValueError):
+            plan_render("bg.png", seg("ep.m4a", None), "ep.mp4", RenderSettings(), MusicSettings())
+
+    def test_from_dict_ignores_unknown_keys(self):
+        r = RenderSettings.from_dict({"fps": "4", "crf": "20", "bogus": 1})
+        self.assertEqual((r.fps, r.crf), (4, 20))
+
+
+if __name__ == "__main__":
+    unittest.main()
