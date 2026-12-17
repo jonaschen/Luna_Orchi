@@ -139,3 +139,31 @@ class ServerRenderTest(ServerTestBase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ServerScriptsImportTest(ServerTestBase):
+    def test_scripts_and_import_endpoints(self):
+        stories = os.path.join(self.root, "stories")
+        os.makedirs(stories)
+        with open(os.path.join(stories, "EP01_x.md"), "w", encoding="utf-8") as f:
+            f.write("# 標題\n內容")
+        downloads = os.path.join(self.tmp.name, "dl")
+        os.makedirs(downloads)
+        touch(os.path.join(downloads, "Cover.png"), b"png")
+        self.svc.settings.update({"downloads_dir": downloads})
+        self.json("POST", "/api/workdir", {"path": "s1"})
+        self.json("POST", "/api/folder", {"patch": {"scripts_dir": "stories"}})
+        status, data = self.json("GET", "/api/scripts")
+        self.assertEqual(data["scripts"][0]["title"], "標題")
+        status, body, headers = self.request("GET", "/script-file?rel=EP01_x.md")
+        self.assertEqual(status, 200)
+        self.assertIn("attachment", headers["Content-Disposition"])
+        status, _, _ = self.request("GET", "/script-file?rel=../s1/EP01%20a.m4a")
+        self.assertEqual(status, 404)
+        status, body, _ = self.request("GET", "/download-file?name=Cover.png")
+        self.assertEqual(body, b"png")
+        status, data = self.json("GET", "/api/downloads")
+        self.assertEqual([i["name"] for i in data["items"]], ["Cover.png"])
+        status, data = self.json("POST", "/api/import", {"items": [
+            {"name": "Cover.png", "label": "EP01", "title": "封面", "role": "image"}]})
+        self.assertEqual(data["imported"], ["EP01 封面.png"])

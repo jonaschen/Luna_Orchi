@@ -88,3 +88,8 @@ table.board select { max-width: 210px; width: 100%; }
 .toast { position: fixed; bottom: 1.5rem; left: 50%; transform: translateX(-50%); background: #1f2937; border: 1px solid var(--border); padding: .6rem 1.1rem; border-radius: 10px; opacity: 0; transition: opacity .3s; pointer-events: none; z-index: 200; }
 .toast.show { opacity: 1; } .toast.error { border-color: var(--err); color: #fecaca; }
 .upload-item { font-size: .8rem; color: var(--muted); margin-top: .3rem; }
+.btn-link { text-decoration: none; display: inline-block; color: var(--text); }
+.script-text { white-space: pre-wrap; font-family: inherit; font-size: .88rem; line-height: 1.6; max-height: 70vh; overflow: auto; color: #d1d5db; }
+.prompt-edit { display: grid; grid-template-columns: 200px 1fr auto; gap: .5rem; margin-bottom: .5rem; align-items: start; }
+.prompt-btns { display: flex; flex-wrap: wrap; gap: .25rem; }
+table.board input[type=text] { width: 100%; min-width: 90px; }

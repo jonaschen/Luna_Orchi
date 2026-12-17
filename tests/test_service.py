@@ -103,3 +103,50 @@ class ServiceRenderTest(ServiceTestBase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ServiceImportAndScriptsTest(ServiceTestBase):
+    def setUp(self):
+        super().setUp()
+        self.downloads = os.path.join(self.tmp.name, "Downloads")
+        os.makedirs(self.downloads)
+        self.settings.update({"downloads_dir": self.downloads})
+        self.svc.set_workdir("season1")
+
+    def test_import_move_rename_and_role(self):
+        touch(os.path.join(self.downloads, "Bedtime_Story.m4a"), b"aud")
+        touch(os.path.join(self.downloads, "Cover.png"), b"img")
+        touch(os.path.join(self.season, "EP05 封面.png"), b"existing")
+        scan = self.svc.scan_downloads()
+        self.assertEqual({e["name"] for e in scan}, {"Bedtime_Story.m4a", "Cover.png"})
+        done = self.svc.import_downloads([
+            {"name": "Bedtime_Story.m4a", "label": "EP05", "title": "主題曲", "role": "music", "action": "move"},
+            {"name": "Cover.png", "label": "EP05", "title": "封面", "role": "image", "action": "copy"},
+        ])
+        self.assertEqual(done, ["EP05 主題曲.m4a", "EP05 封面 (2).png"])
+        self.assertFalse(os.path.exists(os.path.join(self.downloads, "Bedtime_Story.m4a")))
+        self.assertTrue(os.path.exists(os.path.join(self.downloads, "Cover.png")))
+        self.assertEqual(self.svc.state().roles(), {"EP05 主題曲.m4a": "music"})
+        self.assertEqual(self.svc.scan_downloads(), [])
+
+    def test_import_rejects_traversal(self):
+        with self.assertRaises(ValueError):
+            self.svc.import_downloads([{"name": "../secret.png", "label": "EP01", "title": "x", "role": "image"}])
+
+    def test_scripts_feature(self):
+        scripts = os.path.join(self.root, "stories")
+        os.makedirs(scripts)
+        with open(os.path.join(scripts, "EP01_火床.md"), "w", encoding="utf-8") as f:
+            f.write("# 火床留下的東西\n*What the Fire Bed Kept*\n本文")
+        touch(os.path.join(self.season, "EP01 火床.m4a"))
+        self.svc.update_folder({"scripts_dir": "stories"})
+        listing = self.svc.list_scripts()
+        self.assertEqual(listing[0]["key"], "EP01")
+        self.assertEqual(listing[0]["title"], "火床留下的東西")
+        self.assertTrue(listing[0]["has_narration"])
+        self.assertIn("本文", self.svc.read_script("EP01_火床.md")["text"])
+        self.svc.mark_script_sent("EP01_火床.md", True)
+        self.assertTrue(self.svc.list_scripts()[0]["sent"])
+        self.assertTrue(self.svc.board()["stories"][0]["script"].endswith("EP01_火床.md"))
+        with self.assertRaises(ValueError):
+            self.svc.read_script("../season1/EP01 火床.m4a")

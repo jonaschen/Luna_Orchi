@@ -7,7 +7,7 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 const fileUrl = (name) => '/files/' + encodeURIComponent(name);
 const AUTO = '__auto__';
 
-const App = { board: null, settings: null, selected: new Set(), selectedMusic: new Set(), jobsBusy: false, lastDone: 0 };
+const App = { settingsPatchers: [], board: null, settings: null, selected: new Set(), selectedMusic: new Set(), jobsBusy: false, lastDone: 0 };
 
 async function api(method, path, body) {
   const opts = { method, headers: { 'X-Luna-Studio': '1' } };
@@ -32,8 +32,13 @@ function initTabs() {
     const btn = e.target.closest('button[data-tab]'); if (!btn) return;
     $$('#tabs button').forEach((b) => b.classList.toggle('active', b === btn));
     $$('.tab-panel').forEach((p) => p.classList.toggle('active', p.id === 'tab-' + btn.dataset.tab));
+    history.replaceState(null, '', '#' + btn.dataset.tab);
     document.dispatchEvent(new CustomEvent('tab-shown', { detail: btn.dataset.tab }));
   });
+}
+function showTabFromHash() {
+  const btn = $(`#tabs button[data-tab="${location.hash.slice(1)}"]`);
+  if (btn) btn.click();
 }
 
 // ---------------------------------------------------------------- work folders
@@ -338,6 +343,7 @@ function initSettings() {
     });
     patch.render.fps = Number(patch.render.fps);
     patch.music_exts = $('#s-music_exts').value.split(',').map((s) => s.trim().toLowerCase()).filter(Boolean).map((s) => (s.startsWith('.') ? s : '.' + s));
+    App.settingsPatchers.forEach((fn) => Object.assign(patch, fn()));
     await api('POST', '/api/settings', { patch }); toast('設定已儲存'); await loadSettings(); await loadBoard();
   }));
 }
@@ -346,5 +352,5 @@ function initSettings() {
 window.LunaStudio = { api, $, $$, esc, toast, guard, fileUrl, loadBoard, pollJobs, App };
 document.addEventListener('DOMContentLoaded', guard(async () => {
   initTabs(); initBoard(); initFiles(); initJobs(); initSettings(); initModal();
-  await loadWorkdirs(); await loadSettings(); await loadBoard(); pollJobs();
+  await loadWorkdirs(); await loadSettings(); await loadBoard(); pollJobs(); showTabFromHash();
 }));

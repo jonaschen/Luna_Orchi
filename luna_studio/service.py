@@ -9,9 +9,11 @@ from typing import BinaryIO, List, Optional
 from .board import build_board
 from .config import SettingsStore
 from .ffmpeg_runner import render_to_file
+from . import importer
 from .jobs import JobQueue
 from .media import MediaProbe, format_time
 from .render import AudioSegment, plan_render
+from .scripts import ScriptsFeature, parse_script_meta
 from .state import STATE_FILE, ProjectState
 from .workspace import Workspace
 
@@ -35,7 +37,7 @@ class StudioService:
         self.queue = queue or JobQueue()
         self.workspace = Workspace(root, self.settings.get().get("last_workdir", ""))
         self._states = {}
-        self.extensions = {}  # name -> object; filled by optional features (youtube, scripts…)
+        self.extensions = {"scripts": ScriptsFeature()}  # optional features plug in here (youtube…)
 
     # ---- folders ----------------------------------------------------------
     def workdirs(self) -> dict:
@@ -195,6 +197,62 @@ class StudioService:
         if not os.path.isfile(path):
             raise FileNotFoundError(filename)
         return path
+
+
+    # ---- story scripts (NotebookLM prep) -------------------------------------
+    def list_scripts(self) -> list:
+        feature = self.extensions["scripts"]
+        sent = self.state().snapshot().get("scripts_sent", {})
+        board = self.board()
+        narrated = {r["key"] for r in board["stories"] if r["key"]}
+        narrated_eps = {r["key"].split("-")[-1] for r in board["stories"] if r["key"]}
+        out = []
+        for e in feature.entries(self):
+            out.append({"rel": e.rel, "key": e.key.id, "ep": e.key.label, "title": e.title, "size": e.size,
+                        "sent": bool(sent.get(e.rel)),
+                        "has_narration": e.key.id in narrated or e.key.label in narrated_eps})
+        return out
+
+    def read_script(self, rel: str) -> dict:
+        path = self.extensions["scripts"].resolve(self, rel)
+        with open(path, encoding="utf-8", errors="replace") as f:
+            text = f.read()
+        return dict(parse_script_meta(text), text=text, rel=rel)
+
+    def mark_script_sent(self, rel: str, sent: bool):
+        self.extensions["scripts"].resolve(self, rel)
+        self.state().set_script_sent(rel, bool(sent))
+
+    # ---- downloads import ----------------------------------------------------
+    def scan_downloads(self) -> list:
+        s = self.settings.get()
+        imported = set(self.state().snapshot().get("imported", []))
+        return importer.scan_downloads(s["downloads_dir"], s["import_days"], imported, s["music_exts"])
+
+    def import_downloads(self, items: list) -> list:
+        s = self.settings.get()
+        source_dir = s["downloads_dir"]
+        available = {e["name"]: e for e in importer.scan_downloads(source_dir, 3650, set(), s["music_exts"])}
+        done = []
+        for item in items:
+            name = item.get("name", "")
+            if os.path.basename(name) != name or name not in available:
+                raise ValueError(f"下載資料夾中找不到：{name}")
+            entry = available[name]
+            target = unique_name(self.workspace.dir, importer.build_import_name(item.get("label", ""), item.get("title", ""), entry["ext"]))
+            dest = self.workspace.resolve(target)
+            src = os.path.join(source_dir, name)
+            if item.get("action") == "copy":
+                shutil.copy2(src, dest)
+            else:
+                shutil.move(src, dest)
+            role = item.get("role")
+            if role in ("narration", "music") and role != importer.default_role(entry["ext"], s["music_exts"]):
+                self.state().set_role(target, role)
+            self.state().add_imported(entry["fingerprint"])
+            done.append(target)
+        return done
+
 
 
 def check_dependencies():

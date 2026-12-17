@@ -1,0 +1,106 @@
+"""Story-script discovery (Markdown files with episode numbers) and metadata extraction."""
+import os
+import re
+from dataclasses import dataclass
+from typing import List, Optional
+
+from .naming import EpisodeKey, parse_name
+
+SCRIPT_EXTS = (".md", ".txt")
+
+
+@dataclass
+class ScriptEntry:
+    path: str
+    rel: str
+    key: EpisodeKey
+    title: str
+    size: int
+
+
+def parse_script_meta(text: str) -> dict:
+    """Title = first H1/H2 that names an episode (else the H1); subtitle = next italic line."""
+    lines = text.lstrip("\ufeff").splitlines()
+    headings = [(i, m.group(1), m.group(2).strip()) for i, line in enumerate(lines)
+                for m in [re.match(r"^(#{1,2})\s+(\S.*)$", line)] if m]
+    h1 = next(((i, t) for i, level, t in headings if level == "#"), None)
+    episode = next(((i, t) for i, _, t in headings if parse_name(t).key), None)
+    chosen = episode or h1
+    meta = {"title": "", "subtitle": "", "episode_title": "", "series_title": ""}
+    if not chosen:
+        return meta
+    index, title = chosen
+    meta["title"] = title
+    meta["episode_title"] = parse_name(title).title if episode else title
+    if h1 and episode and h1[0] != episode[0]:
+        meta["series_title"] = h1[1]
+    for follow in lines[index + 1:index + 8]:
+        m = re.match(r"^\s*[*_]([^*_].*?)[*_]\s*$", follow)
+        if m:
+            meta["subtitle"] = m.group(1).strip()
+            break
+    return meta
+
+
+def read_head(path: str, size: int = 4096) -> str:
+    with open(path, "rb") as f:
+        return f.read(size).decode("utf-8", errors="ignore")
+
+
+def script_meta(path: str) -> dict:
+    try:
+        return parse_script_meta(read_head(path))
+    except OSError:
+        return parse_script_meta("")
+
+
+def scan_scripts(directory: str, max_depth: int = 2) -> List[ScriptEntry]:
+    entries = []
+    if not directory or not os.path.isdir(directory):
+        return entries
+    for current, dirs, files in os.walk(directory):
+        rel_dir = os.path.relpath(current, directory)
+        depth = 0 if rel_dir == "." else rel_dir.count(os.sep) + 1
+        dirs[:] = sorted(d for d in dirs if not d.startswith(".")) if depth < max_depth else []
+        for name in files:
+            if os.path.splitext(name)[1].lower() not in SCRIPT_EXTS:
+                continue
+            info = parse_name(name)
+            if info.key is None:
+                continue
+            path = os.path.join(current, name)
+            meta = script_meta(path)
+            rel = os.path.relpath(path, directory).replace(os.sep, "/")
+            entries.append(ScriptEntry(path, rel, info.key, meta["episode_title"] or info.title, os.path.getsize(path)))
+    entries.sort(key=lambda e: (e.key.part or 0, e.key.ep, e.rel))
+    return entries
+
+
+class ScriptsFeature:
+    """Plugged into StudioService.extensions['scripts']; resolves the folder's scripts_dir safely."""
+
+    def directory(self, service) -> Optional[str]:
+        rel = (service.state().folder().get("scripts_dir") or "").strip()
+        if not rel:
+            return None
+        try:
+            return os.path.join(service.workspace.root, service.workspace.check_dir(rel))
+        except ValueError:
+            return None
+
+    def entries(self, service) -> List[ScriptEntry]:
+        directory = self.directory(service)
+        return scan_scripts(directory) if directory else []
+
+    def index(self, service):
+        return [(e.key.id, e.path) for e in self.entries(service)]
+
+    def resolve(self, service, rel: str) -> str:
+        directory = self.directory(service)
+        if not directory:
+            raise ValueError("此資料夾尚未設定故事稿資料夾")
+        path = os.path.realpath(os.path.join(directory, rel))
+        if not path.startswith(os.path.realpath(directory) + os.sep) or not os.path.isfile(path) \
+                or os.path.splitext(path)[1].lower() not in SCRIPT_EXTS:
+            raise ValueError("找不到稿件")
+        return path

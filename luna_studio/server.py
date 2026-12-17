@@ -156,6 +156,38 @@ def _delete(svc, req):
     return {"success": True}
 
 
+@router.add("GET", "/api/scripts")
+def _scripts(svc, req):
+    feature = svc.extensions["scripts"]
+    directory = feature.directory(svc)
+    return {"dir": svc.state().folder().get("scripts_dir", ""), "resolved": bool(directory),
+            "scripts": svc.list_scripts(), "prompts": svc.settings.get()["notebooklm_prompts"],
+            "series": svc.state().folder().get("series_name", "")}
+
+
+@router.add("GET", "/api/script")
+def _script(svc, req):
+    return svc.read_script(req.query.get("rel", ""))
+
+
+@router.add("POST", "/api/script-sent")
+def _script_sent(svc, req):
+    body = req.json()
+    svc.mark_script_sent(body.get("rel", ""), bool(body.get("sent")))
+    return {"success": True}
+
+
+@router.add("GET", "/api/downloads")
+def _downloads(svc, req):
+    s = svc.settings.get()
+    return {"dir": s["downloads_dir"], "days": s["import_days"], "items": svc.scan_downloads()}
+
+
+@router.add("POST", "/api/import")
+def _import(svc, req):
+    return {"imported": svc.import_downloads(req.json().get("items") or [])}
+
+
 # ---- handler --------------------------------------------------------------
 class Handler(BaseHTTPRequestHandler):
     service: StudioService = None
@@ -197,6 +229,9 @@ class Handler(BaseHTTPRequestHandler):
                 return self._serve_static("index.html" if path == "/" else path[len("/static/"):])
             if method == "GET" and path.startswith("/files/"):
                 return self._serve_file(urllib.parse.unquote(path[len("/files/"):]))
+            if method == "GET" and path in ("/download-file", "/script-file"):
+                query = {k: v[0] for k, v in urllib.parse.parse_qs(url.query).items()}
+                return self._serve_extra(path, query)
             route = router.find(method, path)
             if route is None:
                 return self.send_json({"error": "Not Found"}, 404)
@@ -229,11 +264,28 @@ class Handler(BaseHTTPRequestHandler):
             ctype += "; charset=utf-8"
         self._send(200, body, ctype)
 
+    def _serve_extra(self, path, query):
+        """Preview files from the Downloads folder, or download a story script as an attachment."""
+        try:
+            if path == "/script-file":
+                target = self.service.extensions["scripts"].resolve(self.service, query.get("rel", ""))
+                return self._serve_path(target, attachment=os.path.basename(target))
+            name = query.get("name", "")
+            entries = {e["name"] for e in self.service.scan_downloads()}
+            if os.path.basename(name) != name or name not in entries:
+                raise ValueError("not found")
+            return self._serve_path(os.path.join(self.service.settings.get()["downloads_dir"], name))
+        except (ValueError, FileNotFoundError):
+            return self.send_json({"error": "檔案不存在"}, 404)
+
     def _serve_file(self, name):
         try:
             path = self.service.file_path(name)
         except (ValueError, FileNotFoundError):
             return self.send_json({"error": "檔案不存在"}, 404)
+        return self._serve_path(path)
+
+    def _serve_path(self, path, attachment=None):
         size = os.path.getsize(path)
         ctype = mimetypes.guess_type(path)[0] or "application/octet-stream"
         if ctype == "audio/mp4a-latm":
@@ -264,6 +316,8 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(end - start + 1))
         if status == 206:
             self.send_header("Content-Range", f"bytes {start}-{end}/{size}")
+        if attachment:
+            self.send_header("Content-Disposition", "attachment; filename*=UTF-8''" + urllib.parse.quote(attachment))
         self.end_headers()
         try:
             with open(path, "rb") as f:

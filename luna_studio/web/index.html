@@ -10,7 +10,9 @@
 <header class="header">
   <div class="logo-area"><span class="logo-icon">🎙️</span><span class="logo-title">Luna Studio</span></div>
   <nav class="tabs" id="tabs">
-    <button data-tab="board" class="active">🎬 集數看板</button>
+    <button data-tab="scripts">📝 1. 稿件 → NotebookLM</button>
+    <button data-tab="import">📥 2. 匯入下載</button>
+    <button data-tab="board" class="active">🎬 3. 集數看板</button>
     <button data-tab="files">🗂️ 檔案與手動轉檔</button>
     <button data-tab="settings">⚙️ 設定</button>
   </nav>
@@ -75,6 +77,50 @@
     </div>
   </section>
 
+  <!-- ============ SCRIPTS / NOTEBOOKLM ============ -->
+  <section class="tab-panel" id="tab-scripts">
+    <div class="card">
+      <div class="toolbar">
+        <div class="card-title">📝 故事稿 <span class="muted" id="scripts-dir"></span></div>
+        <div class="toolbar-actions">
+          <label class="check"><input type="checkbox" id="scripts-pending" checked> 只看尚未有音檔</label>
+          <a class="ghost small btn-link" href="https://notebooklm.google.com/" target="_blank" rel="noopener">開啟 NotebookLM ↗</a>
+        </div>
+      </div>
+      <p class="muted small">流程：下載 .md（或複製全文）→ 在 NotebookLM 新增來源 → 複製下方提示詞貼到「自訂」→ 產生語音摘要與資訊圖表 → 下載後到「2. 匯入下載」。</p>
+      <table class="board" id="scripts-table">
+        <thead><tr><th>集數</th><th>標題</th><th>字數</th><th>狀態</th><th>稿件</th><th>提示詞</th><th>已送出</th></tr></thead>
+        <tbody></tbody>
+      </table>
+      <div class="empty" id="scripts-empty">尚未設定故事稿資料夾：到「3. 集數看板」→「此資料夾的系列設定」填入。</div>
+    </div>
+    <div class="modal" id="script-modal"><div class="modal-body">
+      <button class="modal-close" data-close>×</button>
+      <div class="card-title" id="script-modal-title"></div>
+      <pre id="script-modal-text" class="script-text"></pre>
+    </div></div>
+  </section>
+
+  <!-- ============ IMPORT ============ -->
+  <section class="tab-panel" id="tab-import">
+    <div class="card">
+      <div class="toolbar">
+        <div class="card-title">📥 從下載資料夾匯入 <span class="muted" id="import-dir"></span></div>
+        <div class="toolbar-actions">
+          <button class="ghost" id="import-scan">⟳ 重新掃描</button>
+          <button class="primary" id="import-go">匯入勾選檔案到目前資料夾</button>
+        </div>
+      </div>
+      <p class="muted small">NotebookLM 語音（.m4a）＝旁白、Gemini 音樂（.mp3）＝主題曲、圖片＝封面。填入集數（例：EP05 或 Part2 EP05）與標題後，會改名為「集數 標題.副檔名」並自動在看板上配對。</p>
+      <datalist id="ep-labels"></datalist>
+      <table class="board" id="import-table">
+        <thead><tr><th><input type="checkbox" id="import-all"></th><th>預覽</th><th>下載檔名</th><th>類型</th><th>集數</th><th>標題</th><th>方式</th></tr></thead>
+        <tbody></tbody>
+      </table>
+      <div class="empty" id="import-empty">最近沒有新的音檔或圖片。</div>
+    </div>
+  </section>
+
   <!-- ============ FILES ============ -->
   <section class="tab-panel" id="tab-files">
     <div class="card">
@@ -130,6 +176,16 @@
       </div>
       <label>視為「主題曲」的副檔名（逗號分隔）<input id="s-music_exts"></label>
     </div>
+    <div class="card">
+      <div class="card-title">📥 匯入與 NotebookLM</div>
+      <div class="grid-2">
+        <label>下載資料夾<input id="s-downloads_dir"></label>
+        <label>只列出幾天內的檔案<input type="number" min="1" id="s-import_days"></label>
+      </div>
+      <div class="card-title small">NotebookLM 提示詞範本（可用 {title} {ep} {series}）</div>
+      <div id="s-prompts"></div>
+      <button class="ghost small" id="s-prompt-add">＋ 新增提示詞</button>
+    </div>
     <button class="primary" id="settings-save">儲存設定</button>
   </section>
 </main>
@@ -149,5 +205,6 @@
 </div></div>
 <div class="toast" id="toast"></div>
 <script src="/static/app.js"></script>
+<script src="/static/workflow.js"></script>
 </body>
 </html>
