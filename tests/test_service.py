@@ -180,6 +180,35 @@ class ServiceSeasonTest(ServiceTestBase):
         self.assertEqual(self.svc.season_choices(), [])
 
 
+class ServiceScheduleTest(ServiceTestBase):
+    def setUp(self):
+        super().setUp()
+        for name in ("EP03 c.m4a", "EP01 a.m4a", "EP02 b.m4a"):
+            touch(os.path.join(self.season, name))
+        self.svc.set_workdir("season1")
+
+    def test_schedule_in_episode_order_skipping_uploaded(self):
+        self.svc.update_row("EP02 b.m4a", {"meta": {"title": "自訂"}})
+        self.svc.state().update_row("EP03 c.m4a", {"youtube": {"video_id": "abc"}})
+        result = self.svc.schedule_rows(["EP03 c.m4a", "EP02 b.m4a", "EP01 a.m4a"], "2099-01-01T12:00:00Z", 7)
+        self.assertEqual(result["scheduled"], [{"id": "EP01 a.m4a", "publish_at": "2099-01-01T12:00:00Z"},
+                                               {"id": "EP02 b.m4a", "publish_at": "2099-01-08T12:00:00Z"}])
+        self.assertEqual(result["skipped_uploaded"], ["EP03 c.m4a"])
+        rows = self.svc.state().snapshot()["rows"]
+        self.assertEqual(rows["EP02 b.m4a"]["meta"], {"title": "自訂", "publish_at": "2099-01-08T12:00:00Z"})
+        self.assertEqual(self.svc.preview_metadata("EP01 a.m4a")["publish_at"], "2099-01-01T12:00:00Z")
+        self.assertEqual(self.svc.preview_metadata("EP01 a.m4a")["privacy"], "private")
+
+    def test_clear_and_errors(self):
+        self.svc.schedule_rows(["EP01 a.m4a"], "2099-01-01T12:00:00Z", 1)
+        self.svc.clear_schedule(["EP01 a.m4a"])
+        self.assertNotIn("EP01 a.m4a", self.svc.state().snapshot()["rows"])
+        with self.assertRaises(ValueError):
+            self.svc.schedule_rows(["nope.m4a"], "2099-01-01T12:00:00Z", 1)
+        with self.assertRaises(ValueError):
+            self.svc.schedule_rows(["EP01 a.m4a"], "2000-01-01T12:00:00Z", 1)
+
+
 class ServiceImportAndScriptsTest(ServiceTestBase):
     def setUp(self):
         super().setUp()

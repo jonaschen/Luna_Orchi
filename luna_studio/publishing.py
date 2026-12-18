@@ -7,6 +7,7 @@ from .media import make_thumbnail
 from .metadata import build_metadata, format_chapters
 from .narration_text import synopsis
 from .render import audio_timeline
+from .schedule import schedule_times
 from .scripts import parse_cast, parse_script_meta
 from .youtube import GoogleBackend, YouTubeAuth, YouTubeUploader
 
@@ -26,6 +27,25 @@ class YouTubeFeature:
 class PublishingMixin:
     """Requires: find_row, state, settings, workspace, queue, youtube, enqueue_render."""
 
+
+    def schedule_rows(self, row_ids: list, start: str, every_days: int) -> dict:
+        """Give the chosen story rows publishAt times in episode order; rows already on YouTube are skipped."""
+        wanted = set(row_ids)
+        rows = [r for r in self.board()["stories"] if r["id"] in wanted]  # board order = episode order
+        missing = wanted - {r["id"] for r in rows}
+        if missing:
+            raise ValueError(f"找不到集數：{', '.join(sorted(missing))}")
+        uploaded = [r["id"] for r in rows if (r.get("youtube") or {}).get("video_id")]
+        todo = [r for r in rows if r["id"] not in uploaded]
+        times = schedule_times(start, every_days, len(todo))
+        for row, when in zip(todo, times):
+            self.state().update_row(row["id"], {"meta": {"publish_at": when}})
+        return {"scheduled": [{"id": r["id"], "publish_at": t} for r, t in zip(todo, times)],
+                "skipped_uploaded": uploaded}
+
+    def clear_schedule(self, row_ids: list):
+        for row_id in row_ids:
+            self.state().update_row(row_id, {"meta": {"publish_at": None}})
 
     def preview_metadata(self, row_id: str) -> dict:
         row = self.find_row(row_id)

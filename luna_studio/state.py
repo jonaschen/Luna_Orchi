@@ -124,6 +124,8 @@ class ProjectState:
                             meta.pop(mk, None)
                         else:
                             meta[mk] = mv
+                    if not meta:
+                        row.pop("meta")
                 else:
                     row[key] = value
             if not row:

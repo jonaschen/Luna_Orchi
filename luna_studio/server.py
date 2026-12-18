@@ -180,6 +180,15 @@ def _create_season(svc, req):
     return svc.create_season(req.json().get("dir", ""))
 
 
+@router.add("POST", "/api/schedule")
+def _schedule(svc, req):
+    body = req.json()
+    if body.get("clear"):
+        svc.clear_schedule(list(body.get("ids") or []))
+        return {"success": True}
+    return svc.schedule_rows(list(body.get("ids") or []), body.get("start"), body.get("every_days"))
+
+
 @router.add("GET", "/api/theme-prompt")
 def _theme_prompt(svc, req):
     rel = req.query.get("rel", "")

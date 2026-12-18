@@ -37,6 +37,24 @@
   </form>
 </dialog>
 
+<dialog id="schedule-dialog">
+  <form method="dialog" class="season-form">
+    <div class="card-title">📅 排程公開勾選的集數</div>
+    <p class="muted small">依集數順序，第一集在開始時間公開，之後每隔 N 天一集。影片會先以「私人」上傳，到時間由 YouTube 自動公開。
+      已上傳過的集數不會變更（請到 YouTube 後台調整）。</p>
+    <div class="grid-2">
+      <label>第一集公開時間<input type="datetime-local" id="schedule-start" required></label>
+      <label>每隔幾天<input type="number" id="schedule-every" min="1" max="60" value="1"></label>
+    </div>
+    <div class="muted small" id="schedule-preview"></div>
+    <div class="toolbar-actions">
+      <button value="clear" class="ghost" title="移除勾選集數的排程時間">清除排程</button>
+      <button value="cancel" class="ghost">取消</button>
+      <button value="ok" class="primary">套用排程</button>
+    </div>
+  </form>
+</dialog>
+
 <div class="layout">
 <main>
   <!-- ============ BOARD ============ -->
@@ -76,6 +94,7 @@
           <label class="check" title="故事稿資料夾裡還沒有旁白音檔的集數，看整季進度"><input type="checkbox" id="show-pending" checked> 顯示待旁白</label>
           <label class="check" title="已上傳過的集數也重新上傳"><input type="checkbox" id="force-upload"> 強制重傳</label>
           <button class="ghost" id="render-selected">▶ 渲染選取</button>
+          <button class="ghost" id="schedule-selected" title="替勾選的集數依集數順序設定排程公開時間">📅 排程選取</button>
           <button class="ghost" id="upload-selected">⬆ 上傳選取</button>
           <button class="primary" id="publish-selected">▶⬆ 渲染並上傳</button>
         </div>

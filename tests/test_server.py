@@ -117,6 +117,17 @@ class ServerApiTest(ServerTestBase):
         self.assertNotEqual(status, 200)
         self.assertTrue(os.path.exists(os.path.join(shared, "片頭.mp3")))
 
+    def test_schedule_endpoint(self):
+        self.json("POST", "/api/workdir", {"path": "s1"})
+        status, data = self.json("POST", "/api/schedule", {"ids": ["EP01 a.m4a"], "start": "2099-01-01T12:00:00Z",
+                                                           "every_days": 3})
+        self.assertEqual((status, data["scheduled"][0]["publish_at"]), (200, "2099-01-01T12:00:00Z"))
+        status, data = self.json("POST", "/api/schedule", {"ids": ["EP01 a.m4a"], "start": "2000-01-01T00:00:00Z",
+                                                           "every_days": 3})
+        self.assertEqual(status, 400)
+        status, _ = self.json("POST", "/api/schedule", {"ids": ["EP01 a.m4a"], "clear": True})
+        self.assertEqual(status, 200)
+
     def test_files_traversal_blocked(self):
         status, _, _ = self.request("GET", "/files/..%2F..%2Fetc%2Fpasswd")
         self.assertIn(status, (400, 404))

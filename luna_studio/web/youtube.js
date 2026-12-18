@@ -13,7 +13,42 @@
     toast(`已排入 ${res.task_ids.length} 個工作`); pollJobs();
   }
 
+  // ------------------------------------------------------------ batch schedule (S13-2)
+  function scheduleIds() {  // selected stories in episode (board) order
+    return App.board.stories.filter((r) => App.selected.has(r.id)).map((r) => r.id);
+  }
+  function previewSchedule() {
+    const ids = scheduleIds(), start = $('#schedule-start').value, every = Number($('#schedule-every').value) || 1;
+    if (!start) { $('#schedule-preview').textContent = ''; return; }
+    const t0 = new Date(start);
+    $('#schedule-preview').innerHTML = ids.slice(0, 8).map((id, i) => {
+      const d = new Date(t0.getTime() + i * every * 86400000);
+      return `${esc(id)} → ${d.toLocaleString()}`;
+    }).join('<br>') + (ids.length > 8 ? `<br>…共 ${ids.length} 集` : '');
+  }
+  function initSchedule() {
+    $('#schedule-selected').addEventListener('click', () => {
+      if (!scheduleIds().length) return toast('請先勾選要排程的集數', true);
+      if (!$('#schedule-start').value) {
+        const d = new Date(Date.now() + 86400000); d.setHours(20, 0, 0, 0); $('#schedule-start').value = toLocalInput(d.toISOString());
+      }
+      previewSchedule(); $('#schedule-dialog').showModal();
+    });
+    ['#schedule-start', '#schedule-every'].forEach((sel) => $(sel).addEventListener('input', previewSchedule));
+    $('#schedule-dialog').addEventListener('close', guard(async () => {
+      const action = $('#schedule-dialog').returnValue, ids = scheduleIds();
+      if (action === 'clear') { await api('POST', '/api/schedule', { ids, clear: true }); toast('已清除排程'); }
+      else if (action === 'ok') {
+        const r = await api('POST', '/api/schedule', { ids, start: new Date($('#schedule-start').value).toISOString(),
+          every_days: Number($('#schedule-every').value) });
+        toast(`已排程 ${r.scheduled.length} 集` + (r.skipped_uploaded.length ? `（${r.skipped_uploaded.length} 集已上傳，未變更）` : ''));
+      } else return;
+      await loadBoard();
+    }));
+  }
+
   function initPublishing() {
+    initSchedule();
     $('#upload-selected').addEventListener('click', guard(() => publish([...App.selected], false)));
     $('#publish-selected').addEventListener('click', guard(() => publish([...App.selected], true)));
     $('#publish-music-selected').addEventListener('click', guard(() => publish([...App.selectedMusic], true)));
