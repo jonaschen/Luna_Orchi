@@ -100,7 +100,10 @@ Status legend: `[ ]` todo · `[~]` in progress · `[x]` done（附 commit）
       `matching.py`: EP in name (1.0) → EN words / ZH bigram containment ≥0.6 with a 0.15 margin (≤0.9) →
       active episode (0.3, never auto-ticked). On 335 real downloads vs every season: 3 title matches, 0 wrong;
       NotebookLM invents its own titles, so the active-episode fallback is the main path (3f8b2d8)
-- [ ] S11-4 "New season from story DB": pick line + part from the `bible` index → create folder + scripts_dir/series
+- [x] S11-4 "New season from story DB": pick line + part from the `bible` index → create folder + scripts_dir/series.
+      `seasons.py` (pure) + header "＋ 新季" dialog; media folder under `媒體_Media/` (outside the Drive-synced DB),
+      existing folder settings never overwritten; `scan_scripts` skips `_Archive*`/`舊版_*` (wolf Part 2 had
+      14 archived duplicates) (e978466)
 
 ## Sprint 12 — Board & audio quality (plan Sprint C)
 - [ ] S12-1 Board can show script rows that have no narration yet (whole-season progress at a glance)
@@ -143,3 +146,6 @@ Status legend: `[ ]` todo · `[~]` in progress · `[x]` done（附 commit）
 - 2026-12-18: `luna_studio/bible.py` ignores `_Archive*` and `舊版_*` archive subdirectories for Google Drive layout compatibility.
 - 2026-12-18: agy session finished (story DB now the Google Drive layout, bisync live, bible ignores _Archive).
   Adopted the agy upgrade plan as Sprints 10–13. Next: S10-1.
+- 2026-12-18: Sprint 10 complete (CI live on GitHub Actions, first runs green). Sprint 11 complete: clean narration
+  text (「複製朗讀版」, `{plain_text_file}`), Gemini theme-song prompt + active episode, smart import, new season
+  from the story DB. Next: Sprint 12 (S12-1 board shows script-only rows).
