@@ -12,6 +12,8 @@
     python3 -m luna_studio providers                         # narration providers
     python3 -m luna_studio daily   --workdir W SCRIPT.md [--provider command:x] [--publish-at ISO]
     python3 -m luna_studio chatgpt-import --zip 匯出.zip [--out 資料夾] [--rules 關鍵字.json] [--all]
+    python3 -m luna_studio sync    [--dry-run]     # story DB ↔ Google Drive (rclone bisync)
+    python3 -m luna_studio backup                  # guard + tests → push tool code to GitHub
     python3 -m luna_studio guard   (--staged | --tree | --install-hooks)   # public-repo guard
     python3 -m luna_studio bible   [--db 故事資料庫] [--log 摘要 --line 故事線 [--source 檔案] | --check 稿件]
 
@@ -28,7 +30,7 @@ from .config import SettingsStore
 from .service import StudioService, check_dependencies
 
 COMMANDS = ("serve", "board", "render", "publish", "import", "scripts", "meta", "folder", "folders",
-            "providers", "daily", "bible", "chatgpt-import", "guard")
+            "providers", "daily", "bible", "chatgpt-import", "guard", "sync", "backup")
 
 
 def _service(args) -> StudioService:
@@ -273,6 +275,34 @@ def cmd_guard(args):
     return 1 if problems else 0
 
 
+def cmd_sync(args):
+    from . import bible, workstation
+    db = args.db or os.path.join(args.root, bible.DEFAULT_DIRNAME)
+    result = workstation.sync(db, args.remote, dry_run=args.dry_run)
+    lines = ["同步完成" + ("（試跑，未實際變更）" if args.dry_run else "") if result["ok"]
+             else f"同步失敗（rclone 代碼 {result['code']}）；若提示需要 --resync，請先確認兩邊內容再手動處理"]
+    if result["ok"]:
+        lines += bible.summary_lines(bible.build_index(db))
+    _emit(args, result, lines)
+    return 0 if result["ok"] else 1
+
+
+def cmd_backup(args):
+    import shlex
+    from . import workstation
+    result = workstation.backup(args.root, shlex.split(args.test_cmd) if args.test_cmd else None)
+    if not result["ok"]:
+        lines = {"guard": ["✗ 公開 repo 防護擋下："] + [f"  {p}：{'；'.join(r)}" for p, r in result["problems"]],
+                 "tests": ["✗ 測試沒有全部通過，未推送"],
+                 "push": [f"✗ 推送失敗：{result.get('error', '')}"]}[result["stage"]]
+    else:
+        lines = [f"已推送 {result['pushed']} 個 commit 到 GitHub" if result["pushed"] else "沒有需要推送的 commit"]
+        if result["uncommitted"]:
+            lines.append("尚未提交（不會備份）：" + "、".join(result["uncommitted"][:10]))
+    _emit(args, dict(result, problems=[{"path": p, "reasons": r} for p, r in result["problems"]]), lines)
+    return 0 if result["ok"] else 1
+
+
 # ---- parser ---------------------------------------------------------------
 def build_parser():
     common = argparse.ArgumentParser(add_help=False)
@@ -357,6 +387,16 @@ def build_parser():
     mode.add_argument("--tree", action="store_true", help="檢查 HEAD 的整棵樹（pre-push）")
     mode.add_argument("--install-hooks", action="store_true", help="安裝 pre-commit／pre-push hook")
     p.set_defaults(func=cmd_guard)
+
+    p = sub.add_parser("sync", parents=[common], help="故事資料庫與 Google Drive 雙向同步（rclone bisync）")
+    p.add_argument("--db", help="故事資料庫資料夾（預設：根目錄下的 故事資料庫_Story_Projects）")
+    p.add_argument("--remote", default="gdrive:故事資料庫_Story_Projects")
+    p.add_argument("--dry-run", action="store_true", help="只列出會變更的內容")
+    p.set_defaults(func=cmd_sync)
+
+    p = sub.add_parser("backup", parents=[common], help="防護檢查＋測試通過後，把程式碼推送到 GitHub")
+    p.add_argument("--test-cmd", help="自訂測試指令（預設：unittest discover）")
+    p.set_defaults(func=cmd_backup)
     return parser
 
 
