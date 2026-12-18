@@ -170,6 +170,16 @@ def _script(svc, req):
     return svc.read_script(req.query.get("rel", ""))
 
 
+@router.add("GET", "/api/seasons")
+def _seasons(svc, req):
+    return {"seasons": svc.season_choices()}
+
+
+@router.add("POST", "/api/season")
+def _create_season(svc, req):
+    return svc.create_season(req.json().get("dir", ""))
+
+
 @router.add("GET", "/api/theme-prompt")
 def _theme_prompt(svc, req):
     rel = req.query.get("rel", "")

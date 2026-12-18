@@ -71,6 +71,11 @@ def script_meta(path: str) -> dict:
         return parse_script_meta("")
 
 
+def _archived(dirname: str) -> bool:
+    """Hidden folders and the story DB's archive folders (old versions / duplicates)."""
+    return dirname.startswith((".", "_Archive", "舊版_"))
+
+
 def scan_scripts(directory: str, max_depth: int = 2) -> List[ScriptEntry]:
     entries = []
     if not directory or not os.path.isdir(directory):
@@ -78,7 +83,7 @@ def scan_scripts(directory: str, max_depth: int = 2) -> List[ScriptEntry]:
     for current, dirs, files in os.walk(directory):
         rel_dir = os.path.relpath(current, directory)
         depth = 0 if rel_dir == "." else rel_dir.count(os.sep) + 1
-        dirs[:] = sorted(d for d in dirs if not d.startswith(".")) if depth < max_depth else []
+        dirs[:] = sorted(d for d in dirs if not _archived(d)) if depth < max_depth else []
         for name in files:
             if os.path.splitext(name)[1].lower() not in SCRIPT_EXTS:
                 continue

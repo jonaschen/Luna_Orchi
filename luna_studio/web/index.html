@@ -20,8 +20,22 @@
     <label for="workdir-select">📂</label>
     <select id="workdir-select"></select>
     <button class="ghost" id="refresh-btn" title="重新整理">⟳</button>
+    <button class="ghost" id="season-new" title="從故事資料庫的一部建立新的季資料夾">＋ 新季</button>
   </div>
 </header>
+
+<dialog id="season-dialog">
+  <form method="dialog" class="season-form">
+    <div class="card-title">從故事資料庫建立新一季</div>
+    <p class="muted small">會在「媒體_Media」底下建立這一季的資料夾（影片與音檔不會放進同步到 Drive 的故事資料庫），
+      並把故事稿資料夾指向資料庫裡的那一部。已經存在的季資料夾只會切換過去，不會覆蓋設定。</p>
+    <select id="season-pick" size="10"></select>
+    <div class="toolbar-actions">
+      <button value="cancel" class="ghost">取消</button>
+      <button value="ok" class="primary" id="season-create">建立並切換</button>
+    </div>
+  </form>
+</dialog>
 
 <div class="layout">
 <main>

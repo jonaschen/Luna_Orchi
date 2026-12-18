@@ -221,6 +221,19 @@ function initBoard() {
     await api('POST', '/api/workdir', { path: e.target.value }); await loadBoard();
   }));
   $('#refresh-btn').addEventListener('click', guard(async () => { await loadWorkdirs(); await loadBoard(); }));
+  $('#season-new').addEventListener('click', guard(async () => {
+    const data = await api('GET', '/api/seasons');
+    if (!data.seasons.length) { toast('找不到故事資料庫（故事資料庫_Story_Projects）或裡面沒有集數稿', true); return; }
+    $('#season-pick').innerHTML = data.seasons.map((c, i) => `<option value="${esc(c.dir)}" ${i ? '' : 'selected'}>${esc(c.title)}　— ${c.episodes} 集，最新 ${esc(c.latest)}</option>`).join('');
+    $('#season-dialog').showModal();
+  }));
+  $('#season-dialog').addEventListener('close', guard(async () => {
+    if ($('#season-dialog').returnValue !== 'ok' || !$('#season-pick').value) return;
+    const r = await api('POST', '/api/season', { dir: $('#season-pick').value });
+    App.selected.clear(); App.selectedMusic.clear();
+    await loadWorkdirs(); await loadBoard();
+    toast(r.created ? `已建立 ${r.workdir}，故事稿在劇本分頁` : `已切換到既有的 ${r.workdir}`);
+  }));
 }
 
 // ---------------------------------------------------------------- media preview

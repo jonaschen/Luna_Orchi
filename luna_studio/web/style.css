@@ -102,3 +102,8 @@ table.board input[type=text] { width: 100%; min-width: 90px; }
 #scripts-table tr.active-ep td { background: rgba(255, 196, 92, .12); }
 #s-theme_song_prompt { width: 100%; }
 #import-table .badge { display: block; width: fit-content; margin-top: .25rem; }
+
+#season-dialog { border: 1px solid var(--border); border-radius: 12px; background: #111827; color: inherit; max-width: 640px; width: 92vw; }
+#season-dialog::backdrop { background: rgba(0, 0, 0, .5); }
+.season-form { display: flex; flex-direction: column; gap: .75rem; }
+#season-pick { width: 100%; }

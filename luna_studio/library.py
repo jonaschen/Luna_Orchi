@@ -3,7 +3,7 @@ import os
 import time
 import shutil
 
-from . import importer
+from . import bible, importer, seasons
 from .naming import EpisodeKey
 from .scripts import parse_script_meta
 from .matching import suggest_episode
@@ -55,6 +55,31 @@ class LibraryMixin:
 
     def active_script(self) -> dict:
         return self.state().snapshot().get("active_script") or {}
+
+    # ---- new season from the story DB (S11-4) ----------------------------------
+    def _story_db(self):
+        path = os.path.join(self.workspace.root, bible.DEFAULT_DIRNAME)
+        return path if os.path.isdir(path) else None
+
+    def season_choices(self) -> list:
+        db = self._story_db()
+        return seasons.season_choices(bible.build_index(db)) if db else []
+
+    def create_season(self, season_dir: str) -> dict:
+        """Create (or reopen) the media folder for a DB season and switch to it; never overwrites settings."""
+        db = self._story_db()
+        if not db:
+            raise ValueError(f"找不到故事資料庫資料夾：{bible.DEFAULT_DIRNAME}")
+        plan = seasons.plan_season(bible.build_index(db), bible.DEFAULT_DIRNAME, season_dir)
+        target = os.path.join(self.workspace.root, plan["media_dir"])
+        created = not os.path.isdir(target)
+        os.makedirs(target, exist_ok=True)
+        self.set_workdir(plan["media_dir"])
+        folder = self.state().folder()
+        patch = {k: plan[k] for k in ("scripts_dir", "series_name") if not folder.get(k)}
+        if patch:
+            self.update_folder(patch)
+        return dict(plan, workdir=plan["media_dir"], created=created)
 
     def mark_script_sent(self, rel: str, sent: bool):
         self.extensions["scripts"].resolve(self, rel)

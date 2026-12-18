@@ -1,4 +1,5 @@
 import os
+import shutil
 import tempfile
 import unittest
 
@@ -103,6 +104,42 @@ class ServiceRenderTest(ServiceTestBase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ServiceSeasonTest(ServiceTestBase):
+    def setUp(self):
+        super().setUp()
+        part = os.path.join(self.root, "故事資料庫_Story_Projects", "02_狼群線_Wolf_Line", "Part_2_第二部_入侵篇")
+        os.makedirs(os.path.join(part, "_Archive_old"))
+        for name in ("Ep01_The_Door.md", "Ep02_Snow.md", "_Archive_old/Ep01_The_Door_v1.md"):
+            with open(os.path.join(part, name), "w", encoding="utf-8") as f:
+                f.write("# Ep 01 — The Door\n\n故事。\n")
+
+    def test_create_season_from_story_db(self):
+        choices = self.svc.season_choices()
+        self.assertEqual([(c["title"], c["episodes"]) for c in choices], [("狼群線・第二部 入侵篇", 2)])
+        result = self.svc.create_season(choices[0]["dir"])
+        self.assertEqual(result["workdir"], "媒體_Media/狼群線・第二部 入侵篇")
+        self.assertTrue(result["created"])
+        self.assertTrue(os.path.isdir(os.path.join(self.root, result["workdir"])))
+        self.assertEqual(self.svc.workspace.rel_dir, result["workdir"])
+        folder = self.svc.state().folder()
+        self.assertEqual(folder["series_name"], "狼群線・第二部 入侵篇")
+        self.assertEqual([e["ep"] for e in self.svc.list_scripts()], ["EP01", "EP02"])
+
+    def test_existing_season_settings_kept(self):
+        first = self.svc.create_season(self.svc.season_choices()[0]["dir"])
+        self.svc.update_folder({"series_name": "我改過的名字"})
+        again = self.svc.create_season(self.svc.season_choices()[0]["dir"])
+        self.assertFalse(again["created"])
+        self.assertEqual(again["workdir"], first["workdir"])
+        self.assertEqual(self.svc.state().folder()["series_name"], "我改過的名字")
+
+    def test_unknown_season_and_missing_db(self):
+        with self.assertRaises(ValueError):
+            self.svc.create_season("../../etc")
+        shutil.rmtree(os.path.join(self.root, "故事資料庫_Story_Projects"))
+        self.assertEqual(self.svc.season_choices(), [])
 
 
 class ServiceImportAndScriptsTest(ServiceTestBase):

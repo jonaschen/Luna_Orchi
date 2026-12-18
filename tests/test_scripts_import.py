@@ -69,6 +69,14 @@ class ScanScriptsTest(unittest.TestCase):
             self.assertEqual(entries[1].title, "Two Visitors")
             self.assertEqual(entries[0].title, "One")
 
+    def test_archive_folders_skipped(self):
+        with tempfile.TemporaryDirectory() as d:
+            touch(os.path.join(d, "Ep01_a.md"))
+            for archive in ("_Archive_舊版與重複檔", "舊版_2026"):
+                os.makedirs(os.path.join(d, archive))
+                touch(os.path.join(d, archive, "Ep01_a_v1.md"))
+            self.assertEqual([e.rel for e in scan_scripts(d)], ["Ep01_a.md"])
+
 
 class ImportNameTest(unittest.TestCase):
     def test_label_and_title(self):
