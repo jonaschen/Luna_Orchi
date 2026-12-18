@@ -74,16 +74,18 @@ Status legend: `[ ]` todo · `[~]` in progress · `[x]` done（附 commit）
 
 
 > Sprints 10–13 come from the agy upgrade plan (temp/luna_studio_upgrade_plan.md, 2026-12-18), adopted by the
-> Claude session after review. Not adopted: the "rclone shared client-id limit in 2027" claim (unverified).
+> Claude session after review. (The "rclone shared client-id is rate limited from April 2027" point was later
+> confirmed by rclone's own notice during `sync` — covered by S13-4.)
 
 ## Sprint 10 — Guard rails & foundation (plan Sprint A)
 - [x] S10-1 Half episodes: `EP02.5` gets its own key (`P2-EP02.5`) in naming/board/import/scripts (was S9-2; TDD) (8510773)
 - [x] S10-2 Git guard (pure checker + hook installer): block files > 500 KB, media/zip, anything under story
       folders, and OAuth secrets in staged changes. Whitelist-based (blocks `git add -f` too); `guard --staged|--tree|
       --install-hooks`; hooks installed locally (e40b8cd)
-- [ ] S10-3 `run.sh` subcommands: default = check ffmpeg/rclone, refresh .venv when requirements change, start UI;
+- [x] S10-3 `run.sh` subcommands: default = check ffmpeg/rclone, refresh .venv when requirements change, start UI;
       `test`; `sync` (rclone bisync story DB ↔ Drive, excluding *.bak/*.tmp, then `bible` summary);
-      `backup` (guard + tests green → show summary → push)
+      `backup` (guard + tests green → show summary → push); also passes any CLI command through and
+      installs the guard hooks. Logic in `luna_studio/workstation.py` + `sync`/`backup` CLI (e2bb02f)
 - [ ] S10-4 GitHub Actions CI (ffmpeg + unittest) — outward-facing: ask the PO before enabling
 
 ## Sprint 11 — NotebookLM speed-up (plan Sprint B)
@@ -103,7 +105,8 @@ Status legend: `[ ]` todo · `[~]` in progress · `[x]` done（附 commit）
 - [ ] S13-1 Description from the script: `{synopsis}`, `{cast}`, and `{chapters}` from the real render timings
 - [ ] S13-2 Batch schedule: start time + every N days → incremental publishAt
 - [ ] S13-3 Quota guard (default 5 uploads/day): render now, defer uploads (`deferred_quota`), resume next day
-- [ ] S13-4 README: one Google Cloud project for YouTube + Drive; OAuth consent "In production" to avoid 7-day
+- [ ] S13-4 README: one Google Cloud project for YouTube + Drive (own rclone client_id: rclone warns the shared
+      one is rate limited from 2027-04-01); OAuth consent "In production" to avoid 7-day
       token expiry (unverified-app caveats)
 
 ## Sprint log
