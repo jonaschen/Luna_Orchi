@@ -383,12 +383,14 @@ function initJobs() {
 
 // ---------------------------------------------------------------- settings
 const SETTING_FIELDS = {
-  render: ['resolution', 'fps', 'preset', 'crf', 'pad_color', 'audio_bitrate'],
+  render: ['resolution', 'fps', 'preset', 'crf', 'pad_color', 'audio_bitrate', 'loudnorm'],
   music: ['intro_mode', 'intro_seconds', 'intro_fade', 'outro_fade_in', 'gap_seconds', 'volume_db'],
 };
 async function loadSettings() {
   App.settings = await api('GET', '/api/settings');
-  for (const [group, keys] of Object.entries(SETTING_FIELDS)) keys.forEach((k) => { $(`#s-${group}-${k}`).value = App.settings[group][k]; });
+  for (const [group, keys] of Object.entries(SETTING_FIELDS)) keys.forEach((k) => {
+    const el = $(`#s-${group}-${k}`); if (el.type === 'checkbox') el.checked = !!App.settings[group][k]; else el.value = App.settings[group][k];
+  });
   $('#s-music_exts').value = App.settings.music_exts.join(', ');
   document.dispatchEvent(new CustomEvent('settings-loaded'));
 }
@@ -396,7 +398,8 @@ function initSettings() {
   $('#settings-save').addEventListener('click', guard(async () => {
     const patch = { render: {}, music: {} };
     for (const [group, keys] of Object.entries(SETTING_FIELDS)) keys.forEach((k) => {
-      const el = $(`#s-${group}-${k}`); patch[group][k] = el.type === 'number' ? Number(el.value) : el.value;
+      const el = $(`#s-${group}-${k}`);
+      patch[group][k] = el.type === 'checkbox' ? el.checked : el.type === 'number' ? Number(el.value) : el.value;
     });
     patch.render.fps = Number(patch.render.fps);
     patch.music_exts = $('#s-music_exts').value.split(',').map((s) => s.trim().toLowerCase()).filter(Boolean).map((s) => (s.startsWith('.') ? s : '.' + s));

@@ -14,6 +14,9 @@ class SettingsStoreTest(unittest.TestCase):
             again = SettingsStore(d).get()
             self.assertEqual(again["render"]["fps"], 4)
             self.assertEqual(again["render"]["crf"], 18)
+            self.assertFalse(again["render"]["loudnorm"])
+            s.update({"render": {"loudnorm": True}})
+            self.assertTrue(SettingsStore(d).render_settings().loudnorm)
 
     def test_invalid_render_settings_rejected(self):
         with tempfile.TemporaryDirectory() as d:

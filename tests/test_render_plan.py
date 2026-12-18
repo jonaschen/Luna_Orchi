@@ -137,5 +137,37 @@ class ValidationTest(unittest.TestCase):
         self.assertEqual((r.fps, r.crf), (4, 20))
 
 
+
+LOUDNORM = "loudnorm=I=-16:TP=-1.5:LRA=11"
+
+
+class LoudnormTest(unittest.TestCase):
+    def test_off_by_default_keeps_copy_fast_path(self):
+        self.assertFalse(RenderSettings().loudnorm)
+        plan = plan_render("bg.png", seg("ep.m4a", 5.0), "ep.mp4", RenderSettings(), MusicSettings())
+        self.assertNotIn(LOUDNORM, " ".join(plan.cmd))
+
+    def test_narration_only_normalised_and_encoded(self):
+        plan = plan_render("bg.png", seg("ep.m4a", 5.0), "ep.mp4", RenderSettings(loudnorm=True), MusicSettings())
+        cmd = plan.cmd
+        self.assertEqual(cmd[cmd.index("-c:a") + 1], "aac")
+        f = filter_of(cmd)
+        self.assertIn(f"[1:a]{LOUDNORM},aresample=48000[a]", f)
+        self.assertEqual(cmd[cmd.index("-map", cmd.index("-map") + 1) + 1], "[a]")
+        self.assertEqual(plan.total_duration, 5.0)
+
+    def test_whole_programme_normalised_once(self):
+        plan = plan_render("bg.png", seg("ep.m4a", 5.0), "ep.mp4", RenderSettings(loudnorm=True), MusicSettings(),
+                           intro=seg("in.mp3", 30.0, "mp3"), outro=seg("out.mp3", 10.0, "mp3"))
+        f = filter_of(plan.cmd)
+        self.assertEqual(f.count("loudnorm"), 1)
+        self.assertIn(f"concat=n=3:v=0:a=1[cat];[cat]{LOUDNORM},aresample=48000[a]", f)
+
+    def test_from_dict_bool(self):
+        self.assertTrue(RenderSettings.from_dict({"loudnorm": True}).loudnorm)
+        self.assertFalse(RenderSettings.from_dict({"loudnorm": "false"}).loudnorm)
+        self.assertFalse(RenderSettings.from_dict({"loudnorm": 0}).loudnorm)
+
+
 if __name__ == "__main__":
     unittest.main()

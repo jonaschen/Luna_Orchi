@@ -17,7 +17,10 @@ def _coerce(cls, data: dict):
         if f.name in (data or {}):
             default = f.default
             raw = data[f.name]
-            values[f.name] = type(default)(raw) if default is not None and raw is not None else raw
+            if isinstance(default, bool):  # bool("false") would be True
+                values[f.name] = raw is True or str(raw).strip().lower() in ("true", "1", "on", "yes")
+            else:
+                values[f.name] = type(default)(raw) if default is not None and raw is not None else raw
     return cls(**values)
 
 
@@ -29,6 +32,7 @@ class RenderSettings:
     crf: int = 18
     pad_color: str = "black"
     audio_bitrate: str = "256k"
+    loudnorm: bool = False   # EBU R128 single pass to YouTube-friendly loudness; off keeps `-c:a copy`
 
     @classmethod
     def from_dict(cls, data):
@@ -92,6 +96,9 @@ class RenderPlan:
     total_duration: float
 
 
+LOUDNORM_FILTER = "loudnorm=I=-16:TP=-1.5:LRA=11,aresample=48000"  # loudnorm resamples to 192 kHz internally
+
+
 def _num(value: float) -> str:
     """Format seconds without trailing zeros: 17.0 -> '17', 1.5 -> '1.5'."""
     return f"{value:.3f}".rstrip("0").rstrip(".")
@@ -120,6 +127,12 @@ def plan_render(image: str, main: AudioSegment, output: str,
                   "-crf", str(render.crf), "-pix_fmt", "yuv420p"]
     tail = ["-movflags", "+faststart", "-progress", "pipe:1", "-nostats"]
     encode_audio = ["-c:a", "aac", "-b:a", render.audio_bitrate]
+
+    if intro is None and outro is None and render.loudnorm:
+        cmd = head + ["-i", main.path, "-filter_complex", f"{video_chain};[1:a]{LOUDNORM_FILTER}[a]",
+                      "-map", "[v]", "-map", "[a]"] + video_opts + encode_audio + \
+            ["-t", _num(main_duration)] + tail + [output]
+        return RenderPlan(cmd, main_duration)
 
     if intro is None and outro is None:
         audio_opts = ["-c:a", "copy"] if (main.codec or "").lower() == "aac" else encode_audio
@@ -156,7 +169,8 @@ def plan_render(image: str, main: AudioSegment, output: str,
         chains.append(",".join(parts) + label)
         labels.append(label)
 
-    audio_graph = ";".join(chains) + ";" + "".join(labels) + f"concat=n={len(labels)}:v=0:a=1[a]"
+    audio_graph = ";".join(chains) + ";" + "".join(labels) + f"concat=n={len(labels)}:v=0:a=1"
+    audio_graph += f"[cat];[cat]{LOUDNORM_FILTER}[a]" if render.loudnorm else "[a]"
     cmd = head + inputs + ["-filter_complex", video_chain + ";" + audio_graph,
                            "-map", "[v]", "-map", "[a]"] + video_opts + encode_audio + \
         ["-t", _num(total)] + tail + [output]

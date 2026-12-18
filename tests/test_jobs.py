@@ -1,4 +1,6 @@
 import os
+import re
+import subprocess
 import tempfile
 import threading
 import time
@@ -103,6 +105,12 @@ class ParseProgressTest(unittest.TestCase):
 
 
 @unittest.skipUnless(HAS_FFMPEG, "ffmpeg not installed")
+def integrated_lufs(path):
+    res = subprocess.run(["ffmpeg", "-hide_banner", "-nostats", "-i", path, "-vn", "-af", "ebur128", "-f", "null", "-"],
+                         capture_output=True, text=True)
+    return float(re.findall(r"I:\s+(-?[\d.]+) LUFS", res.stderr)[-1])
+
+
 class RenderToFileTest(unittest.TestCase):
     def test_atomic_output_and_progress(self):
         with tempfile.TemporaryDirectory() as d:
@@ -119,6 +127,23 @@ class RenderToFileTest(unittest.TestCase):
             self.assertEqual(task["status"], "done", task.get("error"))
             self.assertTrue(os.path.isfile(out))
             self.assertEqual([f for f in os.listdir(d) if "partial" in f], [])
+
+    def test_loudnorm_brings_quiet_narration_to_target(self):
+        with tempfile.TemporaryDirectory() as d:
+            image = make_image(os.path.join(d, "bg.png"))
+            audio = make_tone(os.path.join(d, "quiet.m4a"), 6, 440, ("-af", "volume=-30dB", "-c:a", "aac"))
+            out = os.path.join(d, "ep.mp4")
+            info = MediaProbe().probe(audio)
+            plan = plan_render(image, AudioSegment(audio, info.duration, info.codec), out,
+                               RenderSettings(resolution="320x180", loudnorm=True), MusicSettings())
+            q = JobQueue()
+            t = q.submit("render", lambda ctx: render_to_file(plan, out, ctx))
+            q.wait_idle(60)
+            self.assertEqual(by_id(q, t)["status"], "done", by_id(q, t).get("error"))
+            before, after = integrated_lufs(audio), integrated_lufs(out)
+            self.assertLess(before, -30)
+            self.assertAlmostEqual(after, -16, delta=2.5)
+            self.assertEqual(MediaProbe().probe(out).codec, "aac")
 
     def test_failed_render_leaves_no_output(self):
         with tempfile.TemporaryDirectory() as d:

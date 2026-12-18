@@ -189,6 +189,8 @@
         <label>畫質 CRF（越小越清晰）<input type="number" id="s-render-crf" min="0" max="51"></label>
         <label>邊框顏色<input id="s-render-pad_color"></label>
         <label>音訊位元率<input id="s-render-audio_bitrate"></label>
+        <label class="check" title="EBU R128 單次音量標準化（I=-16 LUFS、TP=-1.5 dB、LRA=11），各集與主題曲音量一致；開啟後無法直接複製 AAC 音訊，渲染稍慢">
+          <input type="checkbox" id="s-render-loudnorm"> 音量標準化（-16 LUFS，適合 YouTube／Podcast）</label>
       </div>
     </div>
     <div class="card">

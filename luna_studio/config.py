@@ -13,7 +13,7 @@ def default_config_dir() -> str:
 
 DEFAULT_SETTINGS = {
     "render": {"resolution": "1920x1080", "fps": 2, "preset": "veryfast", "crf": 18,
-               "pad_color": "black", "audio_bitrate": "256k"},
+               "pad_color": "black", "audio_bitrate": "256k", "loudnorm": False},
     "music": {"intro_mode": "clip", "intro_seconds": 20.0, "intro_fade": 3.0, "outro_fade_in": 0.0,
               "gap_seconds": 0.5, "volume_db": 0.0},
     "music_exts": [".mp3"],
