@@ -123,7 +123,9 @@ Status legend: `[ ]` todo · `[~]` in progress · `[x]` done（附 commit）
       `render.audio_timeline` shared with `plan_render`; chapters = intro / story / outro only (section times
       inside the narration audio are unknown), emitted only under YouTube's rules (≥3, first 0:00, ≥10 s).
       Stored user templates are not changed: add the placeholders in Settings (080ee76)
-- [ ] S13-2 Batch schedule: start time + every N days → incremental publishAt
+- [x] S13-2 Batch schedule: start time + every N days → incremental publishAt.
+      `schedule.py` (pure: future start, 1–60 days, UTC "Z"); `schedule_rows` in episode order, skips rows already
+      on YouTube; `/api/schedule` (+ clear); 「📅 排程選取」 dialog with preview, 📅 badge per row (58ba707)
 - [ ] S13-3 Quota guard (default 5 uploads/day): render now, defer uploads (`deferred_quota`), resume next day
 - [ ] S13-4 README: one Google Cloud project for YouTube + Drive (own rclone client_id: rclone warns the shared
       one is rate limited from 2027-04-01); OAuth consent "In production" to avoid 7-day
