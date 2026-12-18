@@ -1,4 +1,6 @@
 """Daily-episode pipeline: script → narration (provider) → render → upload (mixed into StudioService)."""
+import os
+
 from .naming import EpisodeKey
 from .narration import NarrationRequest, NeedsManualStep, get_provider
 
@@ -7,6 +9,15 @@ FINISHED = ("done", "failed", "cancelled", "skipped")
 
 class PipelineMixin:
     """Requires: extensions['scripts'], board, state, settings, workspace, queue, enqueue_render_and_upload."""
+
+    def _script_entry(self, script: str):
+        """Accept the path relative to scripts_dir, relative to the work root, or absolute."""
+        entries = self.extensions["scripts"].entries(self)
+        wanted = {os.path.realpath(os.path.join(self.workspace.root, script))}
+        if os.path.isabs(script):
+            wanted.add(os.path.realpath(script))
+        return next((e for e in entries if e.rel == script), None) or \
+            next((e for e in entries if os.path.realpath(e.path) in wanted), None)
 
     def _story_for(self, key):
         stories = self.board()["stories"]
@@ -17,11 +28,11 @@ class PipelineMixin:
 
     def run_daily(self, script_rel: str, provider_id: str = None, publish_at: str = None,
                   privacy: str = None, timeout: float = 6 * 3600) -> dict:
-        entry = next((e for e in self.extensions["scripts"].entries(self) if e.rel == script_rel), None)
+        entry = self._script_entry(script_rel)
         if entry is None:
-            raise ValueError(f"找不到稿件：{script_rel}（請確認系列設定的故事稿資料夾）")
+            raise ValueError(f"找不到稿件：{script_rel}（必須位於系列設定的故事稿資料夾內）")
         folder = self.state().folder()
-        result = {"script": script_rel, "ep": entry.key.label, "title": entry.title}
+        result = {"script": entry.rel, "ep": entry.key.label, "title": entry.title}
 
         row = self._story_for(entry.key)
         if row and (row.get("youtube") or {}).get("video_id"):

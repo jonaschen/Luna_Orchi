@@ -59,7 +59,8 @@ Status legend: `[ ]` todo · `[~]` in progress · `[x]` done（附 commit）
       (`--log` appends to the canon log in PROJECT_MEMORY.md); skill at `.claude/skills/story-bible/` (ca39cd9)
 - [x] S8-2 Skill writes a new episode script consistent with the bible, updates bible/canon log
       (`bible --check` validates filename/heading EP, duplicates, gaps, superseded lines; skill §4) (6d2900e)
-- [ ] S8-3 Skill hands off to S7-3 pipeline for daily upload
+- [x] S8-3 Skill hands off to S7-3 pipeline for daily upload (`daily` accepts absolute / root-relative script
+      paths inside scripts_dir; skill §5 covers workdir lookup, exit codes, NotebookLM manual loop) (COMMIT_S83)
 - [ ] S8-4 Evaluate alternative narration tools (e.g. Gemini TTS / other TTS) as providers behind S7-2
 
 ## Sprint log

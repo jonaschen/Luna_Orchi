@@ -86,3 +86,44 @@ python3 -m luna_studio bible --json     # 完整索引（給你自己解析）
 7. **自我審稿**：逐條對照第 3 步的連續性清單與正典登記，把發現的問題修好；再把本集新增的正典
    用 `bible --log` 記下（每項一行，`--source` 指向新稿）。
 8. 向使用者回報：檔案路徑、標題、字數、新增正典摘要、需要使用者決定的地方。
+
+## 5. 交給 Luna Studio 上架（每日一集）
+
+前提：新稿已通過 `bible --check`。所有上傳預設**私人**；排程公開用 `--publish-at`。
+未經使用者明確同意，不得用 `--privacy public`。
+
+1. **找對應的工作資料夾**（放音檔、圖片、影片的季資料夾）：
+
+   ```bash
+   python3 -m luna_studio folders --json
+   python3 -m luna_studio folder --workdir <資料夾> --json    # 看 series_name、scripts_dir、narration_provider
+   ```
+
+   找 `scripts_dir` 指向這條故事線這一部正文資料夾的那個工作資料夾。找不到就問使用者用哪個，
+   經同意後設定（路徑相對於 Luna Studio 根目錄；指到「這一部」的正文資料夾，避免不同部的集數混在一起）：
+
+   ```bash
+   python3 -m luna_studio folder --workdir <資料夾> --set "scripts_dir=故事資料庫_Story_Projects/<故事線>/<正文資料夾>"
+   ```
+
+2. **執行每日流程**：
+
+   ```bash
+   python3 -m luna_studio daily --workdir <資料夾> 故事資料庫_Story_Projects/…/EP11_….md \
+       [--publish-at 2026-12-20T20:00:00+08:00] --json
+   ```
+
+   依退出碼處理：
+   - `0`：`published`（回報 `url`，提醒是私人／排程狀態）或 `already_published`（不要重傳）。
+   - `3`：`needs_narration`——旁白要用 NotebookLM 手動產生。告訴使用者：
+     在 Luna Studio 網頁（`./run.sh`）「1. 稿件 → NotebookLM」複製稿件與提示詞送進 NotebookLM，
+     產生語音摘要（與圖片），下載到 ~/Downloads；然後執行
+     `python3 -m luna_studio import --workdir <資料夾> --json` 檢查、
+     `python3 -m luna_studio import --workdir <資料夾> --file "<下載檔名>" --label EP11` 匯入，
+     再重跑同一個 `daily` 指令。
+   - `1`：渲染或上傳失敗——把 `errors` 原文給使用者；常見原因是缺封面圖（`default_image`）、
+     YouTube 尚未授權（網頁「YouTube」分頁連結帳號）或配額用完。
+   - `2`：輸入錯誤（找不到稿件、稿件不在 `scripts_dir` 內、設定值不合法）——修正後重跑。
+3. 若系列設定了自動產生旁白（`narration_provider` 為 `command:…`，見 `python3 -m luna_studio providers`），
+   `daily` 會一路做完旁白→渲染→上傳，不需要第 2 步的手動旁白。
+4. 上架後回報：集數、標題、影片網址、隱私／排程時間；並提議更新 PROJECT_MEMORY.md 的現階段狀態。

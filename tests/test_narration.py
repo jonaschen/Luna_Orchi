@@ -83,6 +83,19 @@ class DailyPipelineTest(unittest.TestCase):
         self.assertEqual(result["status"], "needs_narration")
         self.assertIn("NotebookLM", result["message"])
 
+    def test_script_given_as_absolute_or_root_relative_path(self):
+        absolute = os.path.join(self.root, "stories", "EP09_x.md")
+        for given in (absolute, "stories/EP09_x.md"):
+            result = self.svc.run_daily(given, provider_id="notebooklm")
+            self.assertEqual((result["status"], result["script"]), ("needs_narration", "EP09_x.md"))
+
+    def test_script_outside_scripts_dir_rejected(self):
+        other = os.path.join(self.root, "EP10_y.md")
+        with open(other, "w", encoding="utf-8") as f:
+            f.write("# EP10 y\n")
+        with self.assertRaises(ValueError):
+            self.svc.run_daily(other, provider_id="notebooklm")
+
     def test_command_provider_full_run(self):
         result = self.svc.run_daily("EP09_x.md", provider_id="command:tone", publish_at="2026-12-20T20:00:00+08:00")
         self.assertEqual(result["status"], "published", result)

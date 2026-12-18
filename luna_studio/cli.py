@@ -289,7 +289,7 @@ def build_parser():
     sub.add_parser("providers", parents=[common], help="列出旁白產生方式").set_defaults(func=cmd_providers)
 
     p = sub.add_parser("daily", parents=[common, folder], help="每日一集：稿件→旁白→渲染→上傳")
-    p.add_argument("script", help="故事稿（相對於系列設定的故事稿資料夾）")
+    p.add_argument("script", help="故事稿：相對於故事稿資料夾、相對於根目錄或絕對路徑（須位於故事稿資料夾內）")
     p.add_argument("--provider", help="旁白產生方式（預設：系列設定）")
     p.add_argument("--publish-at", help="排程公開時間，ISO 格式，例如 2026-12-20T20:00:00+08:00")
     p.add_argument("--privacy", choices=["private", "unlisted", "public"])
