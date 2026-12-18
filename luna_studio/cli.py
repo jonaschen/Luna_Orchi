@@ -11,6 +11,7 @@
     python3 -m luna_studio folders
     python3 -m luna_studio providers                         # narration providers
     python3 -m luna_studio daily   --workdir W SCRIPT.md [--provider command:x] [--publish-at ISO]
+    python3 -m luna_studio bible   [--db 故事資料庫] [--log 摘要 --line 故事線 [--source 檔案]]
 
 Exit codes: 0 ok, 1 a task failed, 2 bad input, 3 waiting for a manual step (e.g. NotebookLM).
 """
@@ -25,7 +26,7 @@ from .config import SettingsStore
 from .service import StudioService, check_dependencies
 
 COMMANDS = ("serve", "board", "render", "publish", "import", "scripts", "meta", "folder", "folders",
-            "providers", "daily")
+            "providers", "daily", "bible")
 
 
 def _service(args) -> StudioService:
@@ -205,6 +206,23 @@ def cmd_daily(args):
     return {"published": 0, "already_published": 0, "needs_narration": 3}.get(result["status"], 1)
 
 
+def cmd_bible(args):
+    import datetime
+    from . import bible
+    db = args.db or os.path.join(args.root, bible.DEFAULT_DIRNAME)
+    if args.log is not None:
+        memory = os.path.join(db, bible.MEMORY_FILE)
+        if not os.path.isfile(memory):
+            raise FileNotFoundError(f"找不到 {memory}")
+        date = args.date or datetime.date.today().isoformat()
+        bible.append_canon_log(memory, date, args.line or "", args.log, args.source or "")
+        _emit(args, {"ok": True, "memory": memory, "date": date}, [f"已記入正典紀錄：{memory}"])
+        return 0
+    index = bible.build_index(db)
+    _emit(args, index, bible.summary_lines(index))
+    return 0
+
+
 # ---- parser ---------------------------------------------------------------
 def build_parser():
     common = argparse.ArgumentParser(add_help=False)
@@ -266,6 +284,14 @@ def build_parser():
     p.add_argument("--publish-at", help="排程公開時間，ISO 格式，例如 2026-12-20T20:00:00+08:00")
     p.add_argument("--privacy", choices=["private", "unlisted", "public"])
     p.set_defaults(func=cmd_daily)
+
+    p = sub.add_parser("bible", parents=[common], help="故事世界聖經索引／記錄正典變更")
+    p.add_argument("--db", help="故事資料庫資料夾（預設：根目錄下的 故事資料庫_Story_Projects）")
+    p.add_argument("--log", metavar="摘要", help="在 PROJECT_MEMORY.md 的正典紀錄加一行")
+    p.add_argument("--line", help="故事線名稱（搭配 --log）")
+    p.add_argument("--source", help="依據的檔案（搭配 --log）")
+    p.add_argument("--date", help="日期，預設今天（搭配 --log）")
+    p.set_defaults(func=cmd_bible)
     return parser
 
 

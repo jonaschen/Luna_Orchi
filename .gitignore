@@ -11,6 +11,10 @@
 !/requirements-dev.txt
 !/run.sh
 !/CLAUDE.md
+# Claude Code skills only (never settings.local.json, locks, or session data)
+!/.claude/
+/.claude/*
+!/.claude/skills/
 
 # 即使在放行的資料夾內，也絕不提交媒體、金鑰與暫存
 *.m4a

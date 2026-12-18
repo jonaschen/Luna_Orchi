@@ -54,7 +54,9 @@ Status legend: `[ ]` todo · `[~]` in progress · `[x]` done（附 commit）
 - [x] S7-3 "Daily episode" pipeline command: script → narration (provider) → render → upload (private / scheduled publishAt) (c8b3749)
 
 ## Sprint 8 — Story-world skill (Claude Code skill, separate from this tool)
-- [ ] S8-1 Skill `story-bible`: read & maintain world bible (characters, places, canon registry, timeline) from 故事資料庫
+- [x] S8-1 Skill `story-bible`: read & maintain world bible (characters, places, canon registry, timeline) from 故事資料庫
+      (PO: bible = existing PROJECT_MEMORY.md + 世界觀 folders). `luna_studio/bible.py` index + `bible` CLI
+      (`--log` appends to the canon log in PROJECT_MEMORY.md); skill at `.claude/skills/story-bible/` (COMMIT_S81)
 - [ ] S8-2 Skill writes a new episode script consistent with the bible, updates bible/canon log
 - [ ] S8-3 Skill hands off to S7-3 pipeline for daily upload
 - [ ] S8-4 Evaluate alternative narration tools (e.g. Gemini TTS / other TTS) as providers behind S7-2
