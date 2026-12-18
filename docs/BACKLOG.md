@@ -118,7 +118,11 @@ Status legend: `[ ]` todo · `[~]` in progress · `[x]` done（附 commit）
       `aresample=48000`; part of the render signature; ffmpeg test: -30 dB tone → -16±2.5 LUFS (4b292a9)
 
 ## Sprint 13 — YouTube richness & scheduling (plan Sprint D)
-- [ ] S13-1 Description from the script: `{synopsis}`, `{cast}`, and `{chapters}` from the real render timings
+- [x] S13-1 Description from the script: `{synopsis}`, `{cast}`, and `{chapters}` from the real render timings.
+      `parse_cast` (bold list leads / first table column of the cast section; 61/151 real episodes have one);
+      `render.audio_timeline` shared with `plan_render`; chapters = intro / story / outro only (section times
+      inside the narration audio are unknown), emitted only under YouTube's rules (≥3, first 0:00, ≥10 s).
+      Stored user templates are not changed: add the placeholders in Settings (080ee76)
 - [ ] S13-2 Batch schedule: start time + every N days → incremental publishAt
 - [ ] S13-3 Quota guard (default 5 uploads/day): render now, defer uploads (`deferred_quota`), resume next day
 - [ ] S13-4 README: one Google Cloud project for YouTube + Drive (own rclone client_id: rclone warns the shared
