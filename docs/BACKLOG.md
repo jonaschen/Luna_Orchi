@@ -92,7 +92,9 @@ Status legend: `[ ]` todo · `[~]` in progress · `[x]` done（附 commit）
 - [x] S11-1 `clean_script_for_narration` (pure): strip author notes / continuity notes / revision logs / tables /
       markdown; "copy clean text" button; also `{plain_text_file}` for command providers (was S9-1).
       Rules derived from all 175 real episodes (incl. Part 7); min kept ratio 0.60, none emptied (26baf2b)
-- [ ] S11-2 Gemini theme-song prompt template (filled from title + synopsis); copying marks the active episode
+- [x] S11-2 Gemini theme-song prompt template (filled from title + synopsis); copying marks the active episode.
+      Own setting `theme_song_prompt` (stored `notebooklm_prompts` lists would hide a new default); synopsis =
+      opening story text (recap first) cut at a sentence end; active episode in state `active_script` (6f91e29)
 - [ ] S11-3 Smart import: match downloads by title slug (EN/ZH) against the season's scripts; fall back to the
       episode copied/sent in the last 60 min; confidence + source shown; auto-rescan on tab focus
 - [ ] S11-4 "New season from story DB": pick line + part from the `bible` index → create folder + scripts_dir/series
