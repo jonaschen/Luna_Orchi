@@ -130,9 +130,10 @@ Status legend: `[ ]` todo · `[~]` in progress · `[x]` done（附 commit）
       `quota.py`: global upload log in the config dir (quota is per GCP project), Pacific-midnight day, allowance
       minus in-flight uploads; over-limit rows deferred per folder, task re-checks at run time; server thread
       resumes every 30 min (current folder) + button; `daily` → `deferred_quota`, exit code 4 (9828553)
-- [ ] S13-4 README: one Google Cloud project for YouTube + Drive (own rclone client_id: rclone warns the shared
+- [x] S13-4 README: one Google Cloud project for YouTube + Drive (own rclone client_id: rclone warns the shared
       one is rate limited from 2027-04-01); OAuth consent "In production" to avoid 7-day
-      token expiry (unverified-app caveats)
+      token expiry (unverified-app caveats). Also corrected: API uploads from unaudited projects stay locked
+      private (publishAt will not make them public) — checked against Google's docs (bef13d0)
 
 ## Sprint log
 (每個 sprint 結束時記錄：完成項目、測試數、遺留問題)
@@ -167,3 +168,7 @@ Status legend: `[ ]` todo · `[~]` in progress · `[x]` done（附 commit）
   from the story DB. Next: Sprint 12 (S12-1 board shows script-only rows).
 - 2026-12-18 (scheduled): Sprint 12 complete — board shows script-only episodes, `shared_assets/` (with a
   write/delete guard), loudness normalisation option. Next: Sprint 13 (S13-1 description from the script).
+
+- 2026-12-18 (scheduled): Sprint 13 complete — {synopsis}/{cast}/{chapters}, batch schedule, daily upload quota
+  guard (deferred_quota, exit 4), README for one Google Cloud project. All planned sprints are done; S9-3
+  (Gemini TTS) stays blocked on the PO's choice of TTS tool and API key.
