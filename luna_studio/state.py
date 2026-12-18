@@ -35,7 +35,7 @@ class ProjectState:
     # ---- persistence ------------------------------------------------------
     def _empty(self):
         return {"version": 1, "folder": {}, "rows": {}, "roles": {}, "scripts_sent": {}, "imported": [],
-                "active_script": {}}
+                "active_script": {}, "deferred_uploads": {}}
 
     def _file_mtime(self):
         try:
@@ -163,6 +163,15 @@ class ProjectState:
         """The episode the user is currently working on (last copied script/prompt)."""
         with self._mutation() as data:
             data["active_script"] = {"rel": script_path, "at": float(at)}
+
+    def set_deferred(self, row_id: str, deferred: bool, since: str = ""):
+        """Uploads postponed by the daily YouTube quota (S13-3)."""
+        with self._mutation() as data:
+            data.setdefault("deferred_uploads", {})
+            if deferred:
+                data["deferred_uploads"].setdefault(row_id, since)
+            else:
+                data["deferred_uploads"].pop(row_id, None)
 
     def add_imported(self, fingerprint: str):
         with self._mutation() as data:

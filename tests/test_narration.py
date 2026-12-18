@@ -120,6 +120,16 @@ class DailyPipelineTest(unittest.TestCase):
         self.assertEqual(body["status"]["publishAt"], "2026-12-20T12:00:00Z")
         self.assertTrue(os.path.exists(os.path.join(self.season, "EP09 山下的海.mp4")))
 
+    def test_over_quota_renders_and_reports_deferred(self):
+        self.svc.settings.update({"youtube": {"daily_upload_limit": 1}})
+        self.svc.quota_store.record()                       # today's only upload already used
+        result = self.svc.run_daily("EP09_x.md", provider_id="command:tone")
+        self.assertEqual(result["status"], "deferred_quota", result)
+        self.assertIn("next_reset", result)
+        self.assertEqual(self.fake.calls, [])
+        self.assertTrue(os.path.exists(os.path.join(self.season, "EP09 山下的海.mp4")))
+        self.assertTrue(self.svc.find_row(result["row"])["render_status"] == "done")
+
     def test_existing_narration_is_reused_and_already_published_is_noop(self):
         self.svc.run_daily("EP09_x.md", provider_id="command:tone")
         again = self.svc.run_daily("EP09_x.md", provider_id="notebooklm")

@@ -47,7 +47,24 @@
     }));
   }
 
+  // ------------------------------------------------------------ daily quota (S13-3)
+  function renderQuota() {
+    const q = App.board && App.board.quota; if (!q) return;
+    const reset = new Date(q.next_reset).toLocaleString([], { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+    let html = q.limit ? `· 今日上傳 ${q.used}/${q.limit}` : '';
+    if (q.deferred) html += ` · <span class="badge warn" title="配額重置：${esc(reset)}（伺服器每 30 分鐘自動檢查）">⏳ ${q.deferred} 集等待配額</span>
+      <button class="ghost small" id="quota-resume">續傳延後的上傳</button>`;
+    $('#quota-line').innerHTML = html;
+  }
+
   function initPublishing() {
+    document.addEventListener('board-rendered', renderQuota);
+    $('#quota-line').addEventListener('click', guard(async (e) => {
+      if (e.target.id !== 'quota-resume') return;
+      const r = await api('POST', '/api/quota/resume', {});
+      toast(r.queued ? `已排入 ${r.queued} 個上傳` : '今日配額已用完，會在配額重置後自動上傳', !r.queued);
+      pollJobs(); await loadBoard();
+    }));
     initSchedule();
     $('#upload-selected').addEventListener('click', guard(() => publish([...App.selected], false)));
     $('#publish-selected').addEventListener('click', guard(() => publish([...App.selected], true)));
@@ -143,10 +160,12 @@
     document.addEventListener('settings-loaded', () => {
       const y = App.settings.youtube;
       YT_FIELDS.forEach((k) => ($('#y-' + k).value = y[k]));
+      $('#y-daily_upload_limit').value = y.daily_upload_limit ?? 5;
       $('#y-made_for_kids').checked = !!y.made_for_kids; $('#y-notify_subscribers').checked = !!y.notify_subscribers;
     });
     App.settingsPatchers.push(() => {
       const youtube = {}; YT_FIELDS.forEach((k) => (youtube[k] = $('#y-' + k).value));
+      youtube.daily_upload_limit = Math.max(0, Math.round(Number($('#y-daily_upload_limit').value) || 0));
       youtube.made_for_kids = $('#y-made_for_kids').checked; youtube.notify_subscribers = $('#y-notify_subscribers').checked;
       return { youtube };
     });

@@ -87,7 +87,8 @@
 
     <div class="card">
       <div class="toolbar">
-        <div class="card-title">📖 故事集數 <span class="muted" id="story-count"></span></div>
+        <div class="card-title">📖 故事集數 <span class="muted" id="story-count"></span>
+          <span class="muted small" id="quota-line"></span></div>
         <div class="toolbar-actions">
           <label class="check"><input type="checkbox" id="show-hidden"> 顯示隱藏</label>
           <label class="check"><input type="checkbox" id="only-todo"> 只看未完成</label>
@@ -266,6 +267,7 @@
       <div class="grid-2" style="margin-top:.8rem">
         <label>故事標題範本<input id="y-title_template"></label>
         <label>預設標籤（逗號分隔）<input id="y-tags"></label>
+        <label title="YouTube API 每個專案每天約可上傳 6 支；超過的會先渲染、延到太平洋時間午夜配額重置後自動上傳">每日上傳上限（0＝不限制）<input type="number" min="0" max="50" id="y-daily_upload_limit"></label>
         <label>故事說明範本<textarea id="y-description_template" rows="4"></textarea></label>
         <label>主題曲標題範本／說明範本<input id="y-music_title_template"><textarea id="y-music_description_template" rows="2"></textarea></label>
       </div>

@@ -140,6 +140,82 @@ class ServiceRenderTest(ServiceTestBase):
         self.assertEqual(self.svc.queue.snapshot()[0]["status"], "done")
 
 
+
+@unittest.skipUnless(HAS_FFMPEG, "ffmpeg not installed")
+class ServiceQuotaTest(ServiceTestBase):
+    """S13-3: render now, upload within the daily quota, defer the rest and resume after the reset."""
+
+    def setUp(self):
+        super().setUp()
+        from datetime import datetime, timezone
+        from tests.test_youtube import FakeBackend, FakeService
+        for ep in ("EP01", "EP02"):
+            make_image(os.path.join(self.season, f"{ep} cover.png"))
+            make_tone(os.path.join(self.season, f"{ep} 故事.m4a"), 1)
+        self.svc.set_workdir("season1")
+        self.fake = FakeService([(None, {"id": "VID1"})])
+        self.svc.youtube.backend_factory = lambda: FakeBackend(self.fake)
+        self.settings.update({"youtube": {"daily_upload_limit": 1}})
+        self.now = datetime(2026, 12, 18, 10, 0, tzinfo=timezone.utc)      # 02:00 Pacific
+        self.svc.clock = lambda: self.now
+
+    def test_defer_over_quota_then_resume_next_day(self):
+        from datetime import timedelta
+        ids = self.svc.enqueue_render_and_upload(["EP01 故事.m4a", "EP02 故事.m4a"])
+        self.assertEqual(len(ids), 3)                       # 2 renders + 1 upload
+        self.assertTrue(self.svc.queue.wait_idle(120))
+        board = self.svc.board()
+        rows = {r["id"]: r for r in board["stories"]}
+        self.assertEqual(rows["EP01 故事.m4a"]["youtube"]["video_id"], "VID1")
+        self.assertEqual(rows["EP02 故事.m4a"]["render_status"], "done")
+        self.assertTrue(rows["EP02 故事.m4a"]["upload_deferred"])
+        self.assertEqual((board["quota"]["used"], board["quota"]["left"], board["quota"]["deferred"]), (1, 0, 1))
+        self.assertEqual(board["quota"]["next_reset"], "2026-12-19T08:00:00Z")
+        self.assertEqual(self.svc.resume_deferred(), [])     # still today: nothing to do
+        self.now += timedelta(days=1)
+        self.assertEqual(len(self.svc.resume_deferred()), 1)
+        self.assertTrue(self.svc.queue.wait_idle(60))
+        row = self.svc.find_row("EP02 故事.m4a")
+        self.assertEqual(row["youtube"]["video_id"], "VID1")
+        self.assertFalse(self.svc.board()["stories"][1]["upload_deferred"])
+
+    def test_task_defers_itself_when_quota_was_used_meanwhile(self):
+        self.svc.enqueue_render(["EP01 故事.m4a"])
+        self.assertTrue(self.svc.queue.wait_idle(60))
+        self.svc.quota_store.record(self.now)              # another folder used the last upload meanwhile
+
+        class Ctx:
+            def set_progress(self, *a):
+                pass
+
+            def check_cancelled(self):
+                pass
+        result = self.svc._upload_task(self.svc.workspace.dir, "EP01 故事.m4a")(Ctx())
+        self.assertTrue(result["deferred"])
+        self.assertEqual([c for c, _ in self.fake.calls], [])
+        self.assertTrue(self.svc.board()["stories"][0]["upload_deferred"])
+
+    def test_watcher_resumes_and_survives_errors(self):
+        import threading
+        calls = []
+
+        def resume():
+            calls.append(1)
+            if len(calls) == 1:
+                raise RuntimeError("boom")      # one bad tick must not kill the watcher
+            if len(calls) >= 3:
+                stop.set()
+            return []
+        stop = threading.Event()
+        self.svc.resume_deferred = resume
+        self.svc.watch_quota(stop, interval=0.01)
+        self.assertGreaterEqual(len(calls), 3)
+
+    def test_no_limit(self):
+        self.settings.update({"youtube": {"daily_upload_limit": 0}})
+        self.assertIsNone(self.svc.board()["quota"]["left"])
+
+
 if __name__ == "__main__":
     unittest.main()
 

@@ -3,6 +3,7 @@
 The HTTP layer (server.py) and CLI only translate requests into these calls.
 """
 import json
+from datetime import datetime, timezone
 import os
 import shutil
 from typing import BinaryIO, List, Optional
@@ -11,6 +12,7 @@ from .board import build_board
 from .config import SettingsStore
 from .ffmpeg_runner import render_to_file
 from .jobs import JobQueue
+from .quota import QuotaStore
 from .media import MediaProbe, format_time
 from .render import AudioSegment, plan_render
 from .library import LibraryMixin, unique_name
@@ -33,6 +35,8 @@ class StudioService(LibraryMixin, PublishingMixin, PipelineMixin):
         self._states = {}
         self.extensions = {"scripts": ScriptsFeature()}  # optional features plug in here
         self.youtube = YouTubeFeature(self.settings.dir)
+        self.quota_store = QuotaStore(self.settings.dir)
+        self.clock = lambda: datetime.now(timezone.utc)
 
     # ---- folders ----------------------------------------------------------
     def workdirs(self) -> dict:
@@ -78,6 +82,10 @@ class StudioService(LibraryMixin, PublishingMixin, PipelineMixin):
         # "files" so the Files tab never renames or deletes them from inside a season.
         board["shared"] = {"images": [{"name": f.name, "size": f.size} for f in shared.images],
                            "audios": self._audio_infos(shared.audios)}
+        deferred = snapshot.get("deferred_uploads") or {}
+        for row in board["stories"] + board["music"]:
+            row["upload_deferred"] = row["id"] in deferred
+        board["quota"] = self.quota_status(len(deferred))
         board["folder"] = self.state().folder()
         board["workdir"] = self.workspace.rel_dir
         return board

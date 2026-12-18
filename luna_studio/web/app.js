@@ -93,6 +93,7 @@ function renderBadge(row) {
   const [cls, label] = map[row.render_status] || map.none;
   let html = `<span class="badge ${cls}">${label}</span>`;
   if (row.youtube && row.youtube.url) html += ` <a class="badge ok" href="${esc(row.youtube.url)}" target="_blank" rel="noopener">▶ YouTube</a>`;
+  if (row.upload_deferred) html += ' <span class="badge warn" title="今日 YouTube 上傳配額已用完；配額重置後自動上傳">⏳ 等待配額</span>';
   const when = row.meta && row.meta.publish_at;
   if (when && !(row.youtube && row.youtube.video_id)) html += ` <span class="badge warn" title="排程公開時間">📅 ${esc(new Date(when).toLocaleString([], { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }))}</span>`;
   return html;

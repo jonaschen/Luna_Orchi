@@ -17,12 +17,14 @@
     python3 -m luna_studio guard   (--staged | --tree | --install-hooks)   # public-repo guard
     python3 -m luna_studio bible   [--db 故事資料庫] [--log 摘要 --line 故事線 [--source 檔案] | --check 稿件]
 
-Exit codes: 0 ok, 1 a task failed, 2 bad input, 3 waiting for a manual step (e.g. NotebookLM).
+Exit codes: 0 ok, 1 a task failed, 2 bad input, 3 waiting for a manual step (e.g. NotebookLM),
+            4 rendered but the upload waits for the daily YouTube quota (the server resumes it).
 """
 import argparse
 import json
 import os
 import sys
+import threading
 import time
 import webbrowser
 
@@ -86,6 +88,8 @@ def serve(args):
     from .server import make_server
     service = StudioService(args.root)
     httpd = make_server(service, args.host, args.port)
+    stop_watch = threading.Event()   # S13-3: uploads deferred by the YouTube quota resume after the reset
+    threading.Thread(target=service.watch_quota, args=(stop_watch,), daemon=True).start()
     url = f"http://localhost:{args.port}"
     print("\n" + "=" * 56)
     print("🎙️  Luna Studio 已啟動")
@@ -100,6 +104,7 @@ def serve(args):
         httpd.serve_forever()
     except KeyboardInterrupt:
         print("\n關閉中…")
+        stop_watch.set()
         service.queue.cancel()
         httpd.server_close()
     return 0
@@ -207,7 +212,7 @@ def cmd_daily(args):
         svc.queue.wait_idle(30)
         return 130
     _emit(args, result, [f"{k}: {v}" for k, v in result.items()])
-    return {"published": 0, "already_published": 0, "needs_narration": 3}.get(result["status"], 1)
+    return {"published": 0, "already_published": 0, "needs_narration": 3, "deferred_quota": 4}.get(result["status"], 1)
 
 
 def cmd_bible(args):

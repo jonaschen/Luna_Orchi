@@ -66,6 +66,9 @@ class PipelineMixin:
         failed = [t for t in tasks if t["status"] != "done"]
         if failed:
             return dict(result, status="failed", errors=[f"{t['label']}：{t['error'] or t['status']}" for t in failed])
-        upload = tasks[-1]["result"] or {}
+        upload = next((t["result"] for t in tasks if t["kind"] == "upload"), None) or {}
+        if upload.get("deferred") or row["id"] in (self.state().snapshot().get("deferred_uploads") or {}):
+            # rendered; the upload waits for the YouTube quota reset (the server resumes it automatically)
+            return dict(result, status="deferred_quota", next_reset=self.quota_status()["next_reset"])
         return dict(result, status="published", video_id=upload.get("video_id"), url=upload.get("url"),
                     warnings=upload.get("warnings", []))

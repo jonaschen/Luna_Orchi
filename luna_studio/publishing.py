@@ -7,6 +7,7 @@ from .media import make_thumbnail
 from .metadata import build_metadata, format_chapters
 from .narration_text import synopsis
 from .render import audio_timeline
+from .quota import DEFAULT_DAILY_LIMIT, allowance, next_reset, used_today
 from .schedule import schedule_times
 from .scripts import parse_cast, parse_script_meta
 from .youtube import GoogleBackend, YouTubeAuth, YouTubeUploader
@@ -84,6 +85,11 @@ class PublishingMixin:
             row = self.find_row(row_id)
             if row["render_status"] == "none":
                 raise ValueError("影片尚未渲染")
+            limit = self._upload_limit()
+            if limit and used_today(self.quota_store.log(), self.clock()) >= limit:
+                self._defer(row_id)                  # quota used meanwhile (e.g. by another folder)
+                ctx.set_progress(100, "今日上傳配額已用完，延到配額重置後")
+                return {"deferred": True}
             meta = self.preview_metadata(row_id)
             video = self.workspace.resolve(row["output"])
             thumb = None
@@ -92,6 +98,7 @@ class PublishingMixin:
                 os.makedirs(cache, exist_ok=True)
                 digest = hashlib.sha1(self.workspace.resolve(row["image"]).encode("utf-8")).hexdigest()[:16]
                 thumb = make_thumbnail(self.workspace.resolve(row["image"]), os.path.join(cache, digest + ".jpg"))
+            self.quota_store.record(self.clock())   # counts even if the upload fails: the API call costs quota
             ctx.set_progress(0, "上傳中…")
             result = self.youtube.uploader().upload(
                 video, meta, thumb, on_progress=lambda p: ctx.set_progress(p, f"上傳 {p:.0f}%"),
@@ -115,11 +122,64 @@ class PublishingMixin:
         if done and not force:
             raise ValueError("以下集數已上傳過（如要重複上傳請勾選強制）：" + "、".join(done))
 
+    # ---- daily YouTube quota (S13-3) ---------------------------------------------
+    def _upload_limit(self) -> int:
+        return int(self.settings.get()["youtube"].get("daily_upload_limit", DEFAULT_DAILY_LIMIT) or 0)
+
+    def _uploads_in_flight(self) -> int:
+        return sum(1 for t in self.queue.snapshot() if t["kind"] == "upload" and t["status"] in ("queued", "running"))
+
+    def quota_status(self, deferred: int = 0) -> dict:
+        now, log, limit = self.clock(), self.quota_store.log(), self._upload_limit()
+        return {"limit": limit, "used": used_today(log, now), "deferred": deferred,
+                "left": allowance(log, limit, now, self._uploads_in_flight()),
+                "next_reset": next_reset(now).strftime("%Y-%m-%dT%H:%M:%SZ")}
+
+    def _defer(self, row_id: str):
+        self.state().set_deferred(row_id, True, self.clock().strftime("%Y-%m-%dT%H:%M:%SZ"))
+
+    def resume_deferred(self) -> list:
+        """Queue this folder's quota-deferred uploads that today's quota allows (rest stay deferred)."""
+        deferred = list(self.state().snapshot().get("deferred_uploads") or {})
+        if not deferred:
+            return []
+        left = allowance(self.quota_store.log(), self._upload_limit(), self.clock(), self._uploads_in_flight())
+        if left == 0:
+            return []
+        rows = {r["id"]: r for r in self.board()["stories"] + self.board()["music"]}
+        todo = []
+        for row_id in deferred:
+            row = rows.get(row_id)
+            if row is None or (row.get("youtube") or {}).get("video_id"):
+                self.state().set_deferred(row_id, False)   # gone or already uploaded
+            else:
+                todo.append(row_id)
+        return self.enqueue_upload(todo) if todo else []
+
+    def watch_quota(self, stop, interval: float = 1800.0):
+        """Blocking loop (run in a daemon thread): resume deferred uploads now and every `interval` seconds."""
+        while True:
+            try:
+                queued = self.resume_deferred()
+                if queued:
+                    print(f"⏫ 配額已重置：排入 {len(queued)} 個延後的上傳")
+            except Exception as exc:  # keep watching; the next tick may succeed
+                print(f"⚠️ 續傳延後的上傳失敗：{exc}")
+            if stop.wait(interval):
+                return
+
     def enqueue_upload(self, row_ids, force: bool = False, depends_on=None):
         rows = [self.find_row(r) for r in row_ids]
         self._check_not_uploaded(rows, force)
+        left = allowance(self.quota_store.log(), self._upload_limit(), self.clock(), self._uploads_in_flight())
         ids = []
         for index, row in enumerate(rows):
+            if left is not None:
+                if left <= 0:
+                    self._defer(row["id"])       # rendered now (if requested), uploaded after the quota resets
+                    continue
+                left -= 1
+            self.state().set_deferred(row["id"], False)
             dep = depends_on[index] if depends_on else None
             ids.append(self.queue.submit(f"上傳 {row['ep']} {row['title']}".strip(),
                                          self._upload_task(self.workspace.dir, row["id"]), kind="upload",

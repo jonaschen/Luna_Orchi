@@ -180,6 +180,11 @@ def _create_season(svc, req):
     return svc.create_season(req.json().get("dir", ""))
 
 
+@router.add("POST", "/api/quota/resume")
+def _quota_resume(svc, req):
+    return {"queued": len(svc.resume_deferred()), "quota": svc.quota_status()}
+
+
 @router.add("POST", "/api/schedule")
 def _schedule(svc, req):
     body = req.json()

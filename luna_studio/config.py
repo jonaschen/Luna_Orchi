@@ -45,6 +45,7 @@ DEFAULT_SETTINGS = {
         "music_title_template": "{title}｜{series} 主題曲",
         "music_description_template": "{series} 主題曲《{title}》",
         "tags": "睡前故事,podcast",
+        "daily_upload_limit": 5,   # YouTube quota: ~6 uploads/day/project; 0 = no limit (S13-3)
     },
 }
 
@@ -92,6 +93,9 @@ class SettingsStore:
             merged = _deep_merge(self._data, patch)
             RenderSettings.from_dict(merged["render"]).validate()
             MusicSettings.from_dict(merged["music"]).validate()
+            limit = merged["youtube"].get("daily_upload_limit", 0)
+            if not isinstance(limit, int) or isinstance(limit, bool) or not 0 <= limit <= 50:
+                raise ValueError("每日上傳上限需為 0–50 的整數（0＝不限制）")
             from .narration import CommandProvider
             for key, config in (merged.get("narration_commands") or {}).items():
                 CommandProvider(key, config)

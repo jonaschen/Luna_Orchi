@@ -137,8 +137,11 @@ python3 -m luna_studio bible --json     # 完整索引（給你自己解析）
      `python3 -m luna_studio import --workdir <資料夾> --file "<下載檔名>" --label EP11` 匯入，
      再重跑同一個 `daily` 指令。
    - `1`：渲染或上傳失敗——把 `errors` 原文給使用者；常見原因是缺封面圖（`default_image`）、
-     YouTube 尚未授權（網頁「YouTube」分頁連結帳號）或配額用完。
+     YouTube 尚未授權（網頁「YouTube」分頁連結帳號）。
    - `2`：輸入錯誤（找不到稿件、稿件不在 `scripts_dir` 內、設定值不合法）——修正後重跑。
+   - `4`：`deferred_quota`——影片已渲染，但今日 YouTube 上傳配額（預設每天 5 支）已用完。不要重試；
+     告訴使用者會在 `next_reset`（太平洋時間午夜）後由開著的 Luna Studio 伺服器自動上傳，
+     或之後在看板按「續傳延後的上傳」。
 3. 若系列設定了自動產生旁白（`narration_provider` 為 `command:…`，見 `python3 -m luna_studio providers`），
    `daily` 會一路做完旁白→渲染→上傳，不需要第 2 步的手動旁白。
 4. 上架後回報：集數、標題、影片網址、隱私／排程時間；並提議更新 PROJECT_MEMORY.md 的現階段狀態。
