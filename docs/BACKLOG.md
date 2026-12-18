@@ -109,7 +109,10 @@ Status legend: `[ ]` todo · `[~]` in progress · `[x]` done（附 commit）
 - [x] S12-1 Board can show script rows that have no narration yet (whole-season progress at a glance).
       `board["pending"]` (separate from `stories`, so render/daily are unchanged); 「顯示待旁白」 toggle, rows in
       episode order with sent state and ready cover; real Part 7 folder shows all 24 (2b23328)
-- [ ] S12-2 `shared_assets/` at the root: intro/outro/cover selectable from every season
+- [x] S12-2 `shared_assets/` at the root: intro/outro/cover selectable from every season.
+      Names `shared:<file>` resolve to `<root>/shared_assets/`; board `shared` list kept apart from `files`;
+      never rows/auto-matched; `resolve_own` for every write/delete (delete + upload could otherwise reach
+      shared files); render signature follows shared mtimes; not listed as a season (5ab1c97)
 - [ ] S12-3 Loudness normalisation (`loudnorm` I=-16 TP=-1.5 LRA=11) option; keep the `-c:a copy` fast path
 
 ## Sprint 13 — YouTube richness & scheduling (plan Sprint D)
