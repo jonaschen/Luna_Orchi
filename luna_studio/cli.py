@@ -11,7 +11,7 @@
     python3 -m luna_studio folders
     python3 -m luna_studio providers                         # narration providers
     python3 -m luna_studio daily   --workdir W SCRIPT.md [--provider command:x] [--publish-at ISO]
-    python3 -m luna_studio bible   [--db 故事資料庫] [--log 摘要 --line 故事線 [--source 檔案]]
+    python3 -m luna_studio bible   [--db 故事資料庫] [--log 摘要 --line 故事線 [--source 檔案] | --check 稿件]
 
 Exit codes: 0 ok, 1 a task failed, 2 bad input, 3 waiting for a manual step (e.g. NotebookLM).
 """
@@ -219,6 +219,16 @@ def cmd_bible(args):
         _emit(args, {"ok": True, "memory": memory, "date": date}, [f"已記入正典紀錄：{memory}"])
         return 0
     index = bible.build_index(db)
+    if args.check:
+        path = os.path.realpath(args.check)
+        if not path.startswith(index["root"] + os.sep) or not os.path.isfile(path):
+            raise ValueError(f"稿件必須是故事資料庫內的檔案：{args.check}")
+        with open(path, encoding="utf-8", errors="replace") as f:
+            result = bible.check_script(index, os.path.relpath(path, index["root"]), f.read())
+        _emit(args, result, [("✓ 可交給 Luna Studio" if result["ok"] else "✗ 需要修正") +
+                             f"：{result['label'] or '?'} {result['title']}"]
+              + [f"  錯誤：{e}" for e in result["errors"]] + [f"  提醒：{w}" for w in result["warnings"]])
+        return 0 if result["ok"] else 2
     _emit(args, index, bible.summary_lines(index))
     return 0
 
@@ -291,6 +301,7 @@ def build_parser():
     p.add_argument("--line", help="故事線名稱（搭配 --log）")
     p.add_argument("--source", help="依據的檔案（搭配 --log）")
     p.add_argument("--date", help="日期，預設今天（搭配 --log）")
+    p.add_argument("--check", metavar="稿件", help="檢查新稿：檔名與標題集數、重複集數、跳號")
     p.set_defaults(func=cmd_bible)
     return parser
 

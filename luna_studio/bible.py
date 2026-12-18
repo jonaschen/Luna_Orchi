@@ -14,6 +14,7 @@ from dataclasses import dataclass
 from typing import Optional
 
 from .naming import _find_part, parse_name
+from .scripts import parse_script_meta
 
 DOC_EXTS = (".md", ".txt")
 MEMORY_FILE = "PROJECT_MEMORY.md"
@@ -125,6 +126,42 @@ def add_canon_entry(text: str, date: str, line: str, summary: str, source: str =
     else:
         lines.insert(insert, entry)
     return "\n".join(lines) + "\n"
+
+
+def check_script(index: dict, rel: str, text: str) -> dict:
+    """Is a new episode script usable by Luna Studio and free of numbering clashes? (pure)"""
+    rel = rel.replace("\\", "/").lstrip("/")
+    errors, warnings = [], []
+    result = {"rel": rel, "line": None, "part": None, "label": None, "title": ""}
+    line_dir = rel.split("/", 1)[0] if "/" in rel else None
+    line = next((l for l in index["lines"] if l["dir"] == line_dir), None)
+    if line is None:
+        errors.append("稿件不在任何故事線資料夾內")
+    elif line["superseded_by"]:
+        errors.append(f"{line_dir} 是舊副本，請改寫在 {line['superseded_by']}")
+    name = rel.rsplit("/", 1)[-1]
+    ref = episode_ref(rel) if os.path.splitext(name)[1].lower() in DOC_EXTS else None
+    if ref is None or parse_name(name).key is None:
+        errors.append("檔名缺少集數（例：EP03_標題.md），Luna Studio 會無法配對音檔與稿件")
+    else:
+        result.update(line=line_dir, part=ref.part, label=ref.label)
+    meta = parse_script_meta(text)
+    heading_key = parse_name(meta["title"]).key if meta["title"] else None
+    if heading_key is None:
+        errors.append("標題（H1 或 H2）需含集數，例如「# 系列名 EP03」")
+    elif ref is not None and heading_key.ep != ref.ep:
+        errors.append(f"標題集數 EP{heading_key.ep:02d} 與檔名 {ref.label} 不一致")
+    result["title"] = meta["episode_title"]
+    if ref is not None and line is not None:
+        for e in line["episodes"]:
+            if (e["part"], e["ep"], e["half"]) == (ref.part, ref.ep, ref.half) and e["rel"] != rel:
+                errors.append(f"{ref.label} 已存在：{e['rel']}")
+        part = next((p for p in line["parts"] if p["part"] == ref.part), None)
+        if part and not ref.half and not any(e["rel"] == rel for e in line["episodes"]):
+            expected = int(part["next"][2:])
+            if ref.ep > expected:
+                warnings.append(f"跳號：這一部的下一集應為 {part['next']}")
+    return dict(result, ok=not errors, errors=errors, warnings=warnings)
 
 
 # ---- filesystem -----------------------------------------------------------

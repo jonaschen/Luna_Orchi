@@ -132,6 +132,64 @@ class IndexTest(unittest.TestCase):
             bible.build_index(os.path.join(self.root, "missing"))
 
 
+class CheckScriptTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        r = self.root = self.tmp.name
+        write(os.path.join(r, "01_線A", "05_第二部正文", "EP01_One.md"))
+        write(os.path.join(r, "01_線A", "05_第二部正文", "EP02_Two.md"))
+        write(os.path.join(r, "01_線A_舊", "05_第二部正文", "EP01_One.md"))
+        self.index = bible.build_index(r)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def check(self, rel, text=None):
+        if text is None:  # heading carries the same episode number as the filename
+            text = f"# 系列名 第二部 {bible.episode_ref(rel).label}\n## 本集標題\n\n> 篇章定位\n\n正文\n"
+        return bible.check_script(self.index, rel, text)
+
+    def test_good_next_episode(self):
+        r = self.check("01_線A/05_第二部正文/EP03_Three.md")
+        self.assertEqual(r["errors"], [])
+        self.assertEqual(r["warnings"], [])
+        self.assertEqual((r["line"], r["part"], r["label"], r["title"]), ("01_線A", 2, "EP03", "本集標題"))
+        self.assertTrue(r["ok"])
+
+    def test_filename_without_episode_number(self):
+        r = self.check("01_線A/05_第二部正文/Three.md", "# EP03\n")
+        self.assertFalse(r["ok"])
+        self.assertTrue(any("檔名" in e for e in r["errors"]))
+
+    def test_heading_episode_must_match_filename(self):
+        r = self.check("01_線A/05_第二部正文/EP03_Three.md", "# EP04 x\n")
+        self.assertTrue(any("不一致" in e for e in r["errors"]))
+
+    def test_heading_without_episode_number(self):
+        r = self.check("01_線A/05_第二部正文/EP03_Three.md", "# 只有系列名\n\n正文\n")
+        self.assertFalse(r["ok"])
+        self.assertTrue(any("標題" in e for e in r["errors"]))
+
+    def test_duplicate_episode_in_line(self):
+        r = self.check("01_線A/05_第二部正文/EP02_Another.md")
+        self.assertTrue(any("EP02" in e for e in r["errors"]))
+
+    def test_rewriting_same_file_is_not_duplicate(self):
+        r = self.check("01_線A/05_第二部正文/EP02_Two.md")
+        self.assertEqual(r["errors"], [])
+
+    def test_gap_is_warning(self):
+        r = self.check("01_線A/05_第二部正文/EP05_Five.md")
+        self.assertTrue(r["ok"])
+        self.assertTrue(any("EP03" in w for w in r["warnings"]))
+
+    def test_superseded_or_outside_line(self):
+        r = self.check("01_線A_舊/05_第二部正文/EP03_x.md")
+        self.assertTrue(any("01_線A" in e for e in r["errors"]))
+        r = self.check("EP03_x.md", "# EP03\n")
+        self.assertFalse(r["ok"])
+
+
 class BibleCliTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -168,6 +226,17 @@ class BibleCliTest(unittest.TestCase):
         self.assertEqual(code, 0)
         with open(os.path.join(self.db, "PROJECT_MEMORY.md"), encoding="utf-8") as f:
             self.assertIn("- 2026-12-18｜線A｜新增地名 Y（來源：01_線A/正文/EP02_Two.md）", f.read())
+
+    def test_check_file(self):
+        import json
+        path = os.path.join(self.db, "01_線A", "正文", "EP03_Three.md")
+        write(path, "# EP03 標題\n\n正文\n")
+        code, out = self.run_cli("--check", path, "--json")
+        self.assertEqual(code, 0)
+        self.assertTrue(json.loads(out)["ok"])
+        write(path, "# 無集數\n")
+        code, _ = self.run_cli("--check", path)
+        self.assertEqual(code, 2)
 
     def test_default_dir_is_root_story_db(self):
         import contextlib, io

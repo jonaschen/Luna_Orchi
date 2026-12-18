@@ -57,7 +57,8 @@ Status legend: `[ ]` todo · `[~]` in progress · `[x]` done（附 commit）
 - [x] S8-1 Skill `story-bible`: read & maintain world bible (characters, places, canon registry, timeline) from 故事資料庫
       (PO: bible = existing PROJECT_MEMORY.md + 世界觀 folders). `luna_studio/bible.py` index + `bible` CLI
       (`--log` appends to the canon log in PROJECT_MEMORY.md); skill at `.claude/skills/story-bible/` (ca39cd9)
-- [ ] S8-2 Skill writes a new episode script consistent with the bible, updates bible/canon log
+- [x] S8-2 Skill writes a new episode script consistent with the bible, updates bible/canon log
+      (`bible --check` validates filename/heading EP, duplicates, gaps, superseded lines; skill §4) (COMMIT_S82)
 - [ ] S8-3 Skill hands off to S7-3 pipeline for daily upload
 - [ ] S8-4 Evaluate alternative narration tools (e.g. Gemini TTS / other TTS) as providers behind S7-2
 
