@@ -32,18 +32,33 @@ sudo apt install ffmpeg          # 必要
 
 檔名辨識支援：`EP04 …`、`EP 16 …`、`Ep 8 — …`、`EP16_…`、`New Part2 EP05 …`、`Part_V_EP22_…`、`第七部_EP01_…`、`第3集 …`。
 
-## YouTube 上傳設定（一次性）
+## Google 帳號設定（一次性）：YouTube 與 Google Drive 共用一個專案
 
-1. 到 [Google Cloud Console](https://console.cloud.google.com/) 建立專案，啟用 **YouTube Data API v3**。
-2. 設定 **OAuth 同意畫面**（外部、測試中即可），把自己的 Google 帳號加入測試使用者。
-3. **憑證 → 建立 OAuth 用戶端 ID → 電腦版應用程式**，下載 JSON。
-4. Luna Studio「設定 → YouTube 帳號」選擇該 JSON，按「連結 YouTube 帳號」並在瀏覽器完成授權。
+YouTube 上傳（Luna Studio）和故事資料庫同步（`./run.sh sync`，rclone）都用 Google OAuth。
+建議兩者放在**同一個 Google Cloud 專案**，用自己的 OAuth 用戶端，不要用 rclone 內建的共用 client_id：
+rclone 已提示共用 client_id 從 **2027-04-01** 起會被大幅限速。
+
+1. 到 [Google Cloud Console](https://console.cloud.google.com/) 建立一個專案，啟用 **YouTube Data API v3** 與 **Google Drive API**。
+2. **OAuth 同意畫面**：使用者類型選「外部」，加入自己的 Google 帳號，然後把發布狀態改成 **「實際運作中（In production）」**。
+   - 停在「測試中（Testing）」時，Google 發的授權（refresh token）**7 天後就失效**，每週都得重新連結。
+   - 改成實際運作中後，請**重新授權一次**，在「測試中」拿到的舊授權仍會在 7 天後過期。
+   - 這個 app 沒有經過 Google 驗證，授權時會出現「Google 尚未驗證這個應用程式」，
+     自己使用時按「進階 → 前往（不安全）」即可；未驗證的 app 最多 100 位使用者，個人使用不受影響。
+3. **憑證 → 建立 OAuth 用戶端 ID → 電腦版應用程式**，下載 JSON（YouTube 和 rclone 可共用同一個用戶端）。
+4. **YouTube**：Luna Studio「設定 → YouTube 帳號」選擇該 JSON，按「連結 YouTube 帳號」並在瀏覽器完成授權。
+5. **rclone（Google Drive）**：執行 `rclone config` → 編輯 `gdrive` 遠端 → 填入同一個用戶端的
+   `client_id` 與 `client_secret`，存檔後執行 `rclone config reconnect gdrive:` 重新授權，
+   再用 `./run.sh sync --dry-run` 確認。
+   詳見 rclone 文件〈[Making your own client_id](https://rclone.org/drive/#making-your-own-client-id)〉。
 
 須知：
 
-- 未通過 Google 稽核的 API 專案，上傳的影片會被 YouTube **鎖定為私人**，需在 YouTube Studio 手動改公開（工具預設就是私人上傳）。
-- 每日配額 10,000 單位，一次上傳約 1,600 單位 → **每天約 6 支**。
-- 「測試中」的授權約 7 天過期，到期重新按連結即可。
+- **影片會被鎖定為私人**：2020-07-28 之後建立、且未通過 YouTube API 稽核（audit）的專案，用 API 上傳的影片一律限制為私人。
+  要讓 API 上傳的影片公開，專案必須先通過稽核（[申請表](https://support.google.com/youtube/contact/yt_api_form)）。
+  在那之前，排程公開（📅 排程選取／`publishAt`）**不會**讓影片公開。工具預設就是私人上傳。
+- 每日配額 10,000 單位，一次上傳約 1,600 單位 → **每天約 6 支**。Luna Studio 預設每天最多上傳 5 支
+  （設定 → YouTube「每日上傳上限」）。超過的會先渲染，等太平洋時間午夜配額重置後由伺服器自動上傳；
+  `daily` 指令此時回傳 `deferred_quota`（結束碼 4）。
 - 若影片主要觀眾是兒童，依 COPPA 必須在設定勾選「為兒童打造」。
 - 自訂縮圖需要頻道已完成電話驗證；失敗時影片仍會上傳，只會顯示警告。
 
@@ -51,7 +66,7 @@ sudo apt install ffmpeg          # 必要
 
 | 內容 | 位置 |
 |---|---|
-| 全域設定、OAuth 用戶端與授權、縮圖快取 | `~/.config/luna_studio/`（權限 600，不在 repo 內） |
+| 全域設定、OAuth 用戶端與授權、縮圖快取、每日上傳紀錄（`quota.json`） | `~/.config/luna_studio/`（權限 600，不在 repo 內） |
 | 每個資料夾的配對、系列設定、上傳紀錄 | 該資料夾內的 `.luna_studio.json` |
 
 ## 開發
