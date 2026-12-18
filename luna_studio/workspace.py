@@ -68,7 +68,8 @@ class Workspace:
             rel = os.path.relpath(current, self.root)
             depth = 0 if rel == "." else rel.count(os.sep) + 1
             dirs[:] = sorted(d for d in dirs if not d.startswith(".")) if depth < max_depth else []
-            if rel != "." and any(os.path.splitext(f)[1].lower() in _MEDIA_EXTS for f in files):
+            configured = ".luna_studio.json" in files  # a new season folder set up before any media arrives
+            if rel != "." and (configured or any(os.path.splitext(f)[1].lower() in _MEDIA_EXTS for f in files)):
                 found.append(rel.replace(os.sep, "/"))
         return found
 

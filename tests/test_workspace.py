@@ -61,6 +61,12 @@ class WorkspaceTest(unittest.TestCase):
         self.assertNotIn("empty", dirs)
         self.assertNotIn(".hidden", dirs)
 
+    def test_list_dirs_includes_configured_empty_folder(self):
+        os.makedirs(os.path.join(self.root, "new_season"))
+        with open(os.path.join(self.root, "new_season", ".luna_studio.json"), "w") as f:
+            f.write("{}")
+        self.assertIn("new_season", self.ws.list_dirs())
+
     def test_list_files_classifies(self):
         self.ws.set_dir("season1")
         touch(os.path.join(self.ws.dir, "b.mp4"))
