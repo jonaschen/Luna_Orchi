@@ -11,6 +11,7 @@
     python3 -m luna_studio folders
     python3 -m luna_studio providers                         # narration providers
     python3 -m luna_studio daily   --workdir W SCRIPT.md [--provider command:x] [--publish-at ISO]
+    python3 -m luna_studio chatgpt-import --zip 匯出.zip [--out 資料夾] [--rules 關鍵字.json] [--all]
     python3 -m luna_studio bible   [--db 故事資料庫] [--log 摘要 --line 故事線 [--source 檔案] | --check 稿件]
 
 Exit codes: 0 ok, 1 a task failed, 2 bad input, 3 waiting for a manual step (e.g. NotebookLM).
@@ -26,7 +27,7 @@ from .config import SettingsStore
 from .service import StudioService, check_dependencies
 
 COMMANDS = ("serve", "board", "render", "publish", "import", "scripts", "meta", "folder", "folders",
-            "providers", "daily", "bible")
+            "providers", "daily", "bible", "chatgpt-import")
 
 
 def _service(args) -> StudioService:
@@ -233,6 +234,29 @@ def cmd_bible(args):
     return 0
 
 
+def cmd_chatgpt_import(args):
+    from . import chatgpt_export as cx
+    out = args.out or os.path.join(args.root, cx.DEFAULT_DIRNAME)
+    rules_path = args.rules or os.path.join(out, cx.RULES_FILE)
+    if not os.path.isfile(rules_path):
+        raise FileNotFoundError(f"找不到分類關鍵字檔：{rules_path}（格式：{{\"故事線\": [\"關鍵字\", …], …}}，最後一組是通用）")
+    with open(rules_path, encoding="utf-8") as f:
+        rules = json.load(f)
+    if not isinstance(rules, dict) or not all(isinstance(v, list) for v in rules.values()):
+        raise ValueError("分類關鍵字檔格式錯誤")
+    if not os.path.isfile(args.zip):
+        raise FileNotFoundError(f"找不到匯出檔：{args.zip}")
+    report = cx.export(args.zip, out, rules, include_unmatched=args.all)
+    by_line = "、".join(f"{k} {v}" for k, v in report["by_line"].items())
+    _emit(args, dict(report, out=out), [
+        f"共 {report['total']} 個對話，整理 {report['exported']} 個，略過 {report['skipped']} 個",
+        f"分類：{by_line or '（無）'}",
+        f"新增 {report['new']}、更新 {report['updated']}、未變 {report['unchanged']}、"
+        f"保留你改過的 {report['kept_edited']}；附件 {report['attachments']}（缺 {report['attachments_missing']}）",
+        f"索引：{os.path.join(out, cx.INDEX)}"])
+    return 0
+
+
 # ---- parser ---------------------------------------------------------------
 def build_parser():
     common = argparse.ArgumentParser(add_help=False)
@@ -303,6 +327,13 @@ def build_parser():
     p.add_argument("--date", help="日期，預設今天（搭配 --log）")
     p.add_argument("--check", metavar="稿件", help="檢查新稿：檔名與標題集數、重複集數、跳號")
     p.set_defaults(func=cmd_bible)
+
+    p = sub.add_parser("chatgpt-import", parents=[common], help="把 ChatGPT 匯出資料整理成 Markdown（依故事線分類）")
+    p.add_argument("--zip", required=True, help="ChatGPT「匯出資料」寄來的 zip")
+    p.add_argument("--out", help="輸出資料夾（預設：根目錄下的 ChatGPT_舊資料）")
+    p.add_argument("--rules", help="分類關鍵字 JSON（預設：輸出資料夾內的 分類關鍵字.json）")
+    p.add_argument("--all", action="store_true", help="與故事無關的對話也一併匯出到「未分類」")
+    p.set_defaults(func=cmd_chatgpt_import)
     return parser
 
 
