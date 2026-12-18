@@ -126,3 +126,47 @@ class ScriptsFeature:
                 or os.path.splitext(path)[1].lower() not in SCRIPT_EXTS:
             raise ValueError("找不到稿件")
         return path
+
+
+_CAST_HEADING = re.compile(r"(?i)角色|人物|\bcharacters?\b|\bcast\b|roster|we follow")
+_HEADING = re.compile(r"^(#{1,6})\s+(.*)$")
+_TABLE_RULE = re.compile(r"^\|?\s*:?-{3,}")
+_NAME_SPLIT = re.compile(r"\s*(?:、|，|,\s*(?:and\s+)?|\s+and\s+)\s*")
+
+
+def _cast_item_name(text: str) -> str:
+    text = text.strip()
+    bold = re.match(r"\*\*(.+?)\*\*", text)
+    name = bold.group(1) if bold else re.split(r"\s+[—–-]\s+|[：:（(]", text, maxsplit=1)[0]
+    return name.strip().rstrip("：:").strip()
+
+
+def parse_cast(text: str, limit: int = 20) -> list:
+    """Character names from the script's cast section(s) ("登場人物", "本集角色", "Characters We Follow"…):
+    the bold lead of list items (split on 、) or the first column of a table."""
+    names, level, rows_seen = [], None, 0
+    for line in text.splitlines():
+        m = _HEADING.match(line)
+        if m:
+            depth = len(m.group(1))
+            if _CAST_HEADING.search(m.group(2)):
+                level, rows_seen = depth, 0
+            elif level is not None and depth <= level:
+                level = None
+            continue
+        if level is None:
+            continue
+        stripped = line.strip()
+        if stripped.startswith("|"):
+            rows_seen += 1
+            if rows_seen == 1 or _TABLE_RULE.match(stripped):   # header row / separator
+                continue
+            found = _NAME_SPLIT.split(_cast_item_name(stripped.strip("|").split("|")[0]))
+        elif re.match(r"^[-*+]\s+", stripped):
+            found = _NAME_SPLIT.split(_cast_item_name(re.sub(r"^[-*+]\s+", "", stripped)))
+        else:
+            continue
+        for name in (n.strip() for n in found):
+            if name and name not in names:
+                names.append(name)
+    return names[:limit]

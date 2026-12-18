@@ -48,7 +48,25 @@ def _publish_at(value):
     return dt.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
-def build_metadata(row: dict, folder: dict, yt: dict, script: dict) -> dict:
+CHAPTER_MIN_SECONDS = 10      # YouTube: at least 3 chapters, first at 0:00, each at least 10 s
+CHAPTER_LABELS = {"intro": "片頭曲", "outro": "片尾曲"}
+
+
+def _timestamp(seconds: float) -> str:
+    s = int(seconds)
+    h, m, sec = s // 3600, s % 3600 // 60, s % 60
+    return f"{h}:{m:02d}:{sec:02d}" if h else f"{m:02d}:{sec:02d}"
+
+
+def format_chapters(timeline, title: str) -> str:
+    """YouTube chapter lines from audio_timeline() — or "" when YouTube would not accept them."""
+    if len(timeline) < 3 or any(length < CHAPTER_MIN_SECONDS for _, _, length in timeline):
+        return ""
+    return "\n".join(f"{_timestamp(start)} {CHAPTER_LABELS.get(role, title)}" for role, start, _ in timeline)
+
+
+def build_metadata(row: dict, folder: dict, yt: dict, script: dict, chapters: str = "") -> dict:
+    """script: parse_script_meta() plus optional "synopsis" and "cast" (list); chapters: format_chapters()."""
     meta = row.get("meta") or {}
     script = script or {}
     music = row.get("kind") == "music"
@@ -58,6 +76,8 @@ def build_metadata(row: dict, folder: dict, yt: dict, script: dict) -> dict:
         "part": row.get("part") or "", "title": row.get("title", ""),
         "script_title": script.get("episode_title", ""), "script_subtitle": script.get("subtitle", ""),
         "filename": row.get("id", ""),
+        "synopsis": script.get("synopsis", ""), "cast": "、".join(script.get("cast") or []),
+        "chapters": chapters,
     }
     if music:
         title_tpl, desc_tpl = yt["music_title_template"], yt["music_description_template"]

@@ -41,7 +41,7 @@ DEFAULT_SETTINGS = {
         "language": "zh-TW",
         "notify_subscribers": False,
         "title_template": "{ep} {title}",
-        "description_template": "{series}｜{ep} {title}\n\n{script_subtitle}\n\n#睡前故事 #{series}",
+        "description_template": "{series}｜{ep} {title}\n\n{script_subtitle}\n\n{synopsis}\n\n{chapters}\n\n#睡前故事 #{series}",
         "music_title_template": "{title}｜{series} 主題曲",
         "music_description_template": "{series} 主題曲《{title}》",
         "tags": "睡前故事,podcast",

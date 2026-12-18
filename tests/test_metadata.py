@@ -1,6 +1,6 @@
 import unittest
 
-from luna_studio.metadata import build_metadata, fill_template, parse_tags
+from luna_studio.metadata import build_metadata, fill_template, format_chapters, parse_tags
 
 YT = {"privacy": "private", "category_id": "24", "made_for_kids": False, "language": "zh-TW",
       "notify_subscribers": False, "title_template": "{ep} {title}",
@@ -14,6 +14,22 @@ def story(**kw):
     row = {"id": "EP04 留給狼群.m4a", "kind": "story", "ep": "EP04", "part": None, "title": "留給狼群", "meta": {}}
     row.update(kw)
     return row
+
+
+class ChaptersTest(unittest.TestCase):
+    def test_intro_story_outro(self):
+        tl = [("intro", 0.0, 20.0), ("main", 20.5, 600.0), ("outro", 621.0, 90.0)]
+        self.assertEqual(format_chapters(tl, "留給狼群"), "00:00 片頭曲\n00:20 留給狼群\n10:21 片尾曲")
+
+    def test_hours(self):
+        tl = [("intro", 0.0, 20.0), ("main", 20.0, 3700.0), ("outro", 3720.0, 60.0)]
+        self.assertEqual(format_chapters(tl, "x").splitlines()[-1], "1:02:00 片尾曲")
+
+    def test_youtube_rules_or_nothing(self):
+        self.assertEqual(format_chapters([("main", 0.0, 600.0)], "x"), "")                       # < 3 chapters
+        self.assertEqual(format_chapters([("intro", 0.0, 20.0), ("main", 20.0, 600.0)], "x"), "")
+        short = [("intro", 0.0, 5.0), ("main", 5.0, 600.0), ("outro", 605.0, 60.0)]
+        self.assertEqual(format_chapters(short, "x"), "")                                        # chapter < 10 s
 
 
 class FillTemplateTest(unittest.TestCase):
@@ -30,6 +46,14 @@ class BuildMetadataTest(unittest.TestCase):
         self.assertEqual(m["tags"], ["睡前故事", "podcast", "虎鯨"])
         self.assertEqual((m["privacy"], m["playlist_id"], m["category_id"]), ("private", "PL123", "24"))
         self.assertFalse(m["made_for_kids"])
+
+    def test_synopsis_cast_chapters_placeholders(self):
+        yt = dict(YT, description_template="{synopsis}\n角色：{cast}\n\n{chapters}")
+        m = build_metadata(story(), FOLDER, yt, {"synopsis": "三天前。", "cast": ["露娜 Luna", "八茶"]},
+                           chapters="00:00 片頭曲\n00:20 x\n10:21 片尾曲")
+        self.assertEqual(m["description"], "三天前。\n角色：露娜 Luna、八茶\n\n00:00 片頭曲\n00:20 x\n10:21 片尾曲")
+        m = build_metadata(story(), FOLDER, yt, {})
+        self.assertEqual(m["description"], "角色：")
 
     def test_folder_template_overrides_global(self):
         m = build_metadata(story(), dict(FOLDER, title_template="【{series}】{title}"), YT, {})

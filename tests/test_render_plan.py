@@ -1,7 +1,7 @@
 import unittest
 
 from luna_studio.render import (AudioSegment, MusicSettings, RenderSettings,
-                                plan_render)
+                                audio_timeline, plan_render)
 
 
 def seg(path, duration, codec="aac"):
@@ -167,6 +167,26 @@ class LoudnormTest(unittest.TestCase):
         self.assertTrue(RenderSettings.from_dict({"loudnorm": True}).loudnorm)
         self.assertFalse(RenderSettings.from_dict({"loudnorm": "false"}).loudnorm)
         self.assertFalse(RenderSettings.from_dict({"loudnorm": 0}).loudnorm)
+
+
+
+class TimelineTest(unittest.TestCase):
+    def test_intro_clip_gap_and_outro(self):
+        m = MusicSettings(intro_seconds=20, gap_seconds=0.5)
+        tl = audio_timeline(600.0, m, intro=45.0, outro=90.0)
+        self.assertEqual(tl, [("intro", 0.0, 20.0), ("main", 20.5, 600.0), ("outro", 621.0, 90.0)])
+
+    def test_matches_plan_total(self):
+        m = MusicSettings(intro_seconds=20, gap_seconds=0.5)
+        plan = plan_render("bg.png", seg("ep.m4a", 600.0), "ep.mp4", RenderSettings(), m,
+                           intro=seg("in.mp3", 45.0, "mp3"), outro=seg("out.mp3", 90.0, "mp3"))
+        role, start, length = audio_timeline(600.0, m, intro=45.0, outro=90.0)[-1]
+        self.assertAlmostEqual(start + length, plan.total_duration)
+
+    def test_full_intro_and_narration_only(self):
+        self.assertEqual(audio_timeline(10.0, MusicSettings(intro_mode="full", gap_seconds=0), intro=30.0),
+                         [("intro", 0.0, 30.0), ("main", 30.0, 10.0)])
+        self.assertEqual(audio_timeline(10.0, MusicSettings()), [("main", 0.0, 10.0)])
 
 
 if __name__ == "__main__":

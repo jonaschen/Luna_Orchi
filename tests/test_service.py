@@ -114,6 +114,25 @@ class ServiceRenderTest(ServiceTestBase):
         self.assertEqual(self.svc.queue.snapshot()[0]["status"], "done", self.svc.queue.snapshot())
         self.assertEqual(self.svc.board()["stories"][0]["render_status"], "done")
 
+    def test_description_with_synopsis_cast_and_chapters(self):
+        stories = os.path.join(self.root, "stories")
+        os.makedirs(stories)
+        with open(os.path.join(stories, "EP01_x.md"), "w", encoding="utf-8") as f:
+            f.write("# EP01 火床\n\n### 登場人物\n- **歐奇 Oqi：**棕熊。\n\n## 1.1 開始\n\n" + "冬天過去了。" * 900 + "\n")
+        make_tone(os.path.join(self.season, "EP01 故事.m4a"), 12)
+        make_tone(os.path.join(self.root, "intro.mp3"), 11, 550, ("-c:a", "libmp3lame"))
+        os.replace(os.path.join(self.root, "intro.mp3"), os.path.join(self.season, "片頭.mp3"))
+        make_tone(os.path.join(self.season, "片尾.mp3"), 11, 330, ("-c:a", "libmp3lame"))
+        self.svc.update_row("EP01 故事.m4a", {"outro": "片尾.mp3"})
+        self.svc.update_folder({"scripts_dir": "stories", "default_intro": "片頭.mp3",
+                                "description_template": "{synopsis}|{cast}|{chapters}"})
+        self.settings.update({"music": {"intro_seconds": 11, "gap_seconds": 0}})
+        meta = self.svc.preview_metadata("EP01 故事.m4a")
+        synopsis, cast, chapters = meta["description"].split("|")
+        self.assertTrue(synopsis.startswith("冬天過去了。"))
+        self.assertEqual(cast, "歐奇 Oqi")
+        self.assertEqual(chapters.splitlines(), ["00:00 片頭曲", "00:11 火床", "00:23 片尾曲"])
+
     def test_manual_batch_render(self):
         ids = self.svc.enqueue_manual("EP01 cover.png", ["EP01 故事.m4a"], intro=None, outro="EP01 Theme.mp3")
         self.assertEqual(len(ids), 1)

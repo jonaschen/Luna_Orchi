@@ -4,7 +4,7 @@ import time
 import unittest
 
 from luna_studio.importer import build_import_name, scan_downloads
-from luna_studio.scripts import parse_script_meta, scan_scripts
+from luna_studio.scripts import parse_cast, parse_script_meta, scan_scripts
 from tests.media_fixtures import touch
 
 
@@ -52,6 +52,29 @@ class ScriptMetaTest(unittest.TestCase):
     def test_bom_and_h2_ignored(self):
         meta = parse_script_meta("﻿## not title\n# Real\n")
         self.assertEqual(meta["title"], "Real")
+
+
+class ParseCastTest(unittest.TestCase):
+    def test_bold_list_items(self):
+        text = ("# EP01\n\n### 登場人物\n- **霧歌 Mistcaller、斷潮 Tidebreak：**三狼搜索隊。\n"
+                "- **露娜 Luna：**潮歌家族虎鯨。\n- **礁居夥伴：**透明蝦。\n\n## 1.1 開始\n- **不是角色：**正文\n")
+        self.assertEqual(parse_cast(text), ["霧歌 Mistcaller", "斷潮 Tidebreak", "露娜 Luna", "礁居夥伴"])
+
+    def test_table_first_column(self):
+        text = ("# EP01\n## Key Characters／本集主要角色\n| Character | Identity |\n| :--- | :--- |\n"
+                "| **Oqi／歐奇** | Brown bear |\n| Gorm | 狼 |\n\n## Geography\n| 地點 | 說明 |\n|---|---|\n| 白石 | x |\n")
+        self.assertEqual(parse_cast(text), ["Oqi／歐奇", "Gorm"])
+
+    def test_nested_under_before_the_story(self):
+        text = "# EP\n## Before the Story\n### The Wolves We Follow\n- **Kaia** — pathfinder\n- Tarn: elder\n"
+        self.assertEqual(parse_cast(text), ["Kaia", "Tarn"])
+
+    def test_several_names_in_one_item(self):
+        text = "# EP\n### Characters\n- **Gorm, Sarka, Vik, and the hearth speakers:** x\n- **Pip and Clove** — twins\n"
+        self.assertEqual(parse_cast(text), ["Gorm", "Sarka", "Vik", "the hearth speakers", "Pip", "Clove"])
+
+    def test_no_section(self):
+        self.assertEqual(parse_cast("# EP01\n本文"), [])
 
 
 class ScanScriptsTest(unittest.TestCase):

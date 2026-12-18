@@ -110,6 +110,24 @@ def _require_duration(segment: AudioSegment, label: str) -> float:
     return float(segment.duration)
 
 
+def _segment_length(role: str, duration: float, music: MusicSettings) -> float:
+    if role == "intro" and music.intro_mode == "clip":
+        return min(duration, float(music.intro_seconds))
+    return duration
+
+
+def audio_timeline(main: float, music: MusicSettings, intro: Optional[float] = None,
+                   outro: Optional[float] = None) -> List[tuple]:
+    """[(role, start, length)] of the rendered audio — the same arithmetic plan_render uses."""
+    ordered = ([("intro", intro)] if intro else []) + [("main", main)] + ([("outro", outro)] if outro else [])
+    out, t = [], 0.0
+    for index, (role, duration) in enumerate(ordered):
+        length = _segment_length(role, float(duration), music)
+        out.append((role, round(t, 3), round(length, 3)))
+        t += length + (float(music.gap_seconds) if index < len(ordered) - 1 else 0.0)
+    return out
+
+
 def plan_render(image: str, main: AudioSegment, output: str,
                 render: RenderSettings, music: MusicSettings,
                 intro: Optional[AudioSegment] = None,
@@ -149,9 +167,9 @@ def plan_render(image: str, main: AudioSegment, output: str,
         stream = index + 1
         inputs += ["-i", segment.path]
         parts = [f"[{stream}:a]aformat=sample_rates=48000:channel_layouts=stereo"]
-        length = _require_duration(segment, {"intro": "片頭", "main": "旁白", "outro": "片尾"}[role])
+        full = _require_duration(segment, {"intro": "片頭", "main": "旁白", "outro": "片尾"}[role])
+        length = _segment_length(role, full, music)
         if role == "intro" and music.intro_mode == "clip":
-            length = min(length, float(music.intro_seconds))
             parts.append(f"atrim=0:{_num(length)},asetpts=PTS-STARTPTS")
         if role == "intro" and music.intro_fade > 0:
             fade = min(float(music.intro_fade), length)

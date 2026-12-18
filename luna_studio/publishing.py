@@ -4,8 +4,10 @@ import hashlib
 import os
 
 from .media import make_thumbnail
-from .metadata import build_metadata
-from .scripts import script_meta
+from .metadata import build_metadata, format_chapters
+from .narration_text import synopsis
+from .render import audio_timeline
+from .scripts import parse_cast, parse_script_meta
 from .youtube import GoogleBackend, YouTubeAuth, YouTubeUploader
 
 
@@ -27,8 +29,33 @@ class PublishingMixin:
 
     def preview_metadata(self, row_id: str) -> dict:
         row = self.find_row(row_id)
-        script = script_meta(row["script"]) if row.get("script") else {}
-        return build_metadata(row, self.state().folder(), self.settings.get()["youtube"], script)
+        script = self._script_details(row["script"]) if row.get("script") else {}
+        return build_metadata(row, self.state().folder(), self.settings.get()["youtube"], script,
+                              self._chapters(row, script.get("episode_title") or row.get("title", "")))
+
+    @staticmethod
+    def _script_details(path: str) -> dict:
+        """Heading meta + synopsis + cast for the description template ({synopsis} {cast})."""
+        try:
+            with open(path, encoding="utf-8", errors="replace") as f:
+                text = f.read()
+        except OSError:
+            return {}
+        return dict(parse_script_meta(text), synopsis=synopsis(text), cast=parse_cast(text))
+
+    def _chapters(self, row: dict, title: str) -> str:
+        """{chapters}: intro / story / outro start times of the video as rendered (YouTube rules or "")."""
+        if row.get("kind") != "story":
+            return ""
+        durations = {}
+        for slot, name in (("main", row["id"]), ("intro", row.get("intro")), ("outro", row.get("outro"))):
+            if name:
+                durations[slot] = self.probe.probe(self.workspace.resolve(name)).duration
+        if not durations.get("main") or any(d is None for d in durations.values()):
+            return ""
+        timeline = audio_timeline(durations["main"], self.settings.music_settings(),
+                                  durations.get("intro"), durations.get("outro"))
+        return format_chapters(timeline, title)
 
     def _upload_task(self, directory: str, row_id: str):
         def run(ctx):
