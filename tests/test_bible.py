@@ -93,6 +93,8 @@ class IndexTest(unittest.TestCase):
         write(os.path.join(full, "05_第二部正文_Ep01-Ep12", "Ep01.5_Half.md"))
         write(os.path.join(full, "05_第二部正文_Ep01-Ep12", "Ep03_Three.md"))
         write(os.path.join(full, "05_第二部正文_Ep01-Ep12", "drive-download-1", "Ep03_Three.md"))
+        write(os.path.join(full, "_Archive_舊版與重複檔", "Part_1", "EP99_Old.md"))
+        write(os.path.join(full, "05_第二部正文_Ep01-Ep12", "舊版_第二部正文", "EP98_Old.md"))
         touch(os.path.join(full, "05_第二部正文_Ep01-Ep12", "drive-download-1.zip"))
         self.index = bible.build_index(r)
 

@@ -99,6 +99,4 @@ Status legend: `[ ]` todo · `[~]` in progress · `[x]` done（附 commit）
   `--check`, `--log` canon log), skill `.claude/skills/story-bible/`, `daily` accepts any script path inside
   scripts_dir, script-title parser fixed on all real episode layouts, narration tools evaluated.
   Next: Sprint 9. S9-1 and S9-2 may be done by scheduled sessions; S9-3 waits for the PO.
-- 2026-12-18: uncommitted edits in `luna_studio/bible.py` and `tests/test_bible.py` (skip `_Archive*` / `舊版_*`
-  folders) belong to the PO (made with another agent). Do NOT commit, revert or modify them; commit only your
-  own files with explicit paths (no `git add -A` / `commit -a`). The PO will commit them.
+- 2026-12-18: `luna_studio/bible.py` ignores `_Archive*` and `舊版_*` archive subdirectories for Google Drive layout compatibility.

@@ -184,7 +184,8 @@ def append_canon_log(path: str, date: str, line: str, summary: str, source: str 
 
 
 def _ignored(name: str) -> bool:
-    return name.startswith(".") or name.startswith("drive-download")
+    return (name.startswith(".") or name.startswith("drive-download")
+            or name.startswith("_Archive") or name.startswith("舊版_"))
 
 
 def _walk_docs(top: str, root: str):
