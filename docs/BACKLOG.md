@@ -113,7 +113,9 @@ Status legend: `[ ]` todo · `[~]` in progress · `[x]` done（附 commit）
       Names `shared:<file>` resolve to `<root>/shared_assets/`; board `shared` list kept apart from `files`;
       never rows/auto-matched; `resolve_own` for every write/delete (delete + upload could otherwise reach
       shared files); render signature follows shared mtimes; not listed as a season (5ab1c97)
-- [ ] S12-3 Loudness normalisation (`loudnorm` I=-16 TP=-1.5 LRA=11) option; keep the `-c:a copy` fast path
+- [x] S12-3 Loudness normalisation (`loudnorm` I=-16 TP=-1.5 LRA=11) option; keep the `-c:a copy` fast path.
+      `render.loudnorm` (default off): one single-pass loudnorm over the whole programme after concat, then
+      `aresample=48000`; part of the render signature; ffmpeg test: -30 dB tone → -16±2.5 LUFS (4b292a9)
 
 ## Sprint 13 — YouTube richness & scheduling (plan Sprint D)
 - [ ] S13-1 Description from the script: `{synopsis}`, `{cast}`, and `{chapters}` from the real render timings
@@ -154,3 +156,5 @@ Status legend: `[ ]` todo · `[~]` in progress · `[x]` done（附 commit）
 - 2026-12-18: Sprint 10 complete (CI live on GitHub Actions, first runs green). Sprint 11 complete: clean narration
   text (「複製朗讀版」, `{plain_text_file}`), Gemini theme-song prompt + active episode, smart import, new season
   from the story DB. Next: Sprint 12 (S12-1 board shows script-only rows).
+- 2026-12-18 (scheduled): Sprint 12 complete — board shows script-only episodes, `shared_assets/` (with a
+  write/delete guard), loudness normalisation option. Next: Sprint 13 (S13-1 description from the script).
