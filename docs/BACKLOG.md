@@ -64,15 +64,46 @@ Status legend: `[ ]` todo · `[~]` in progress · `[x]` done（附 commit）
 - [x] S8-4 Evaluate alternative narration tools (e.g. Gemini TTS / other TTS) as providers behind S7-2
       → docs/NARRATION_PROVIDERS.md (comparison, trial order, how to plug in via narration_commands) (7c86f84)
 
-## Sprint 9 — Follow-ups found in Sprint 8 (proposed; PO to prioritise)
-- [ ] S9-1 Narration plain text: Markdown → speakable text (strip headings/tables/quotes/rules, optional skip of
-      the opening guide) exposed to command providers as `{plain_text_file}` (pure function, TDD)
-- [ ] S9-2 Half episodes: `EP01.5` must not share the board key with `EP01` (naming/board/import; TDD)
+## Sprint 9 — Follow-ups found in Sprint 8
+- [→] S9-1 moved to S11-1 · [→] S9-2 moved to S10-1
 - [ ] S9-3 Reference `gemini_tts` command-provider script (chunking + ffmpeg concat to .m4a, key from env)
       — BLOCKED until the PO picks the tool to trial and has an API key
 - [x] S9-4 (PO request) ChatGPT data export → Markdown per conversation, grouped by story line via a LOCAL keyword
       file (never in repo), attachments copied, index, idempotent re-runs that never overwrite user edits;
       CLI `chatgpt-import` (624e180)
+
+
+> Sprints 10–13 come from the agy upgrade plan (temp/luna_studio_upgrade_plan.md, 2026-12-18), adopted by the
+> Claude session after review. Not adopted: the "rclone shared client-id limit in 2027" claim (unverified).
+
+## Sprint 10 — Guard rails & foundation (plan Sprint A)
+- [ ] S10-1 Half episodes: `EP02.5` gets its own key (`P2-EP02.5`) in naming/board/import/scripts (was S9-2; TDD)
+- [ ] S10-2 Git guard (pure checker + hook installer): block files > 500 KB, media/zip, anything under story
+      folders, and OAuth secrets (`client_secret`, `refresh_token`, `ya29.`, `GOCSPX-`) in staged changes
+- [ ] S10-3 `run.sh` subcommands: default = check ffmpeg/rclone, refresh .venv when requirements change, start UI;
+      `test`; `sync` (rclone bisync story DB ↔ Drive, excluding *.bak/*.tmp, then `bible` summary);
+      `backup` (guard + tests green → show summary → push)
+- [ ] S10-4 GitHub Actions CI (ffmpeg + unittest) — outward-facing: ask the PO before enabling
+
+## Sprint 11 — NotebookLM speed-up (plan Sprint B)
+- [ ] S11-1 `clean_script_for_narration` (pure): strip author notes / continuity notes / revision logs / tables /
+      markdown; "copy clean text" button; also `{plain_text_file}` for command providers (was S9-1)
+- [ ] S11-2 Gemini theme-song prompt template (filled from title + synopsis); copying marks the active episode
+- [ ] S11-3 Smart import: match downloads by title slug (EN/ZH) against the season's scripts; fall back to the
+      episode copied/sent in the last 60 min; confidence + source shown; auto-rescan on tab focus
+- [ ] S11-4 "New season from story DB": pick line + part from the `bible` index → create folder + scripts_dir/series
+
+## Sprint 12 — Board & audio quality (plan Sprint C)
+- [ ] S12-1 Board can show script rows that have no narration yet (whole-season progress at a glance)
+- [ ] S12-2 `shared_assets/` at the root: intro/outro/cover selectable from every season
+- [ ] S12-3 Loudness normalisation (`loudnorm` I=-16 TP=-1.5 LRA=11) option; keep the `-c:a copy` fast path
+
+## Sprint 13 — YouTube richness & scheduling (plan Sprint D)
+- [ ] S13-1 Description from the script: `{synopsis}`, `{cast}`, and `{chapters}` from the real render timings
+- [ ] S13-2 Batch schedule: start time + every N days → incremental publishAt
+- [ ] S13-3 Quota guard (default 5 uploads/day): render now, defer uploads (`deferred_quota`), resume next day
+- [ ] S13-4 README: one Google Cloud project for YouTube + Drive; OAuth consent "In production" to avoid 7-day
+      token expiry (unverified-app caveats)
 
 ## Sprint log
 (每個 sprint 結束時記錄：完成項目、測試數、遺留問題)
@@ -100,3 +131,5 @@ Status legend: `[ ]` todo · `[~]` in progress · `[x]` done（附 commit）
   scripts_dir, script-title parser fixed on all real episode layouts, narration tools evaluated.
   Next: Sprint 9. S9-1 and S9-2 may be done by scheduled sessions; S9-3 waits for the PO.
 - 2026-12-18: `luna_studio/bible.py` ignores `_Archive*` and `舊版_*` archive subdirectories for Google Drive layout compatibility.
+- 2026-12-18: agy session finished (story DB now the Google Drive layout, bisync live, bible ignores _Archive).
+  Adopted the agy upgrade plan as Sprints 10–13. Next: S10-1.
