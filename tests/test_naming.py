@@ -91,5 +91,32 @@ class EpisodeKeyTest(unittest.TestCase):
         self.assertEqual(sorted(keys), [EpisodeKey(None, 2), EpisodeKey(None, 10), EpisodeKey(2, 1)])
 
 
+
+class HalfEpisodeTest(unittest.TestCase):
+    """S10-1: '.5' side episodes (EP02.5) have their own key."""
+
+    def test_parse_half(self):
+        info = parse_name("EP02.5_森林線_樹上的晚餐.md")
+        self.assertEqual(info.key, EpisodeKey(None, 2, True))
+        self.assertEqual(info.title, "森林線 樹上的晚餐")
+        self.assertEqual(parse_name("Ep01.5_The_Clan.md").key, EpisodeKey(None, 1, True))
+        self.assertEqual(parse_name("Part2 EP02.5 標題.m4a").key, EpisodeKey(2, 2, True))
+        self.assertEqual(parse_name("EP02 標題.m4a").key, EpisodeKey(None, 2))
+
+    def test_label_id_display_roundtrip(self):
+        key = EpisodeKey(2, 2, True)
+        self.assertEqual((key.label, key.id, key.display), ("EP02.5", "P2-EP02.5", "Part2 EP02.5"))
+        self.assertEqual(EpisodeKey.from_id("P2-EP02.5"), key)
+        self.assertEqual(EpisodeKey.from_id("EP02.5"), EpisodeKey(None, 2, True))
+
+    def test_not_same_episode_as_main(self):
+        self.assertFalse(EpisodeKey(None, 2).same_episode(EpisodeKey(2, 2, True)))
+        self.assertTrue(EpisodeKey(None, 2, True).same_episode(EpisodeKey(2, 2, True)))
+
+    def test_sort_between(self):
+        keys = [EpisodeKey(None, 3), EpisodeKey(None, 2, True), EpisodeKey(None, 2)]
+        self.assertEqual(sorted(keys), [EpisodeKey(None, 2), EpisodeKey(None, 2, True), EpisodeKey(None, 3)])
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -122,6 +122,15 @@ class BoardMatchingTest(unittest.TestCase):
                        scripts=[("EP04", "/s/EP04_a.md"), ("EP05", "/s/EP05_b.md")])
         self.assertEqual(b["stories"][0]["script"], "/s/EP04_a.md")
 
+    def test_half_episode_is_its_own_row(self):
+        b = self.build(listing(images=["EP02 a.png", "EP02.5 b.png"], audios=["EP02 主篇.m4a", "EP02.5 間章.m4a"]),
+                       scripts=[("EP02", "/s/EP02_a.md"), ("EP02.5", "/s/EP02.5_b.md")])
+        main, half = row_of(b, "EP02 主篇.m4a"), row_of(b, "EP02.5 間章.m4a")
+        self.assertEqual((main["ep"], half["ep"]), ("EP02", "EP02.5"))
+        self.assertEqual((main["image"], half["image"]), ("EP02 a.png", "EP02.5 b.png"))
+        self.assertEqual((main["script"], half["script"]), ("/s/EP02_a.md", "/s/EP02.5_b.md"))
+        self.assertNotIn("output_conflict", half.get("warnings", []))
+
     def test_music_row_image(self):
         b = self.build(listing(images=["EP04 a.png"], audios=["EP04 t.mp3", "Free.mp3"]),
                        folder={"default_image": "EP04 a.png"})

@@ -15,8 +15,8 @@ _ROMAN = {"I": 1, "V": 5, "X": 10}
 _CN_NUM = "零一二兩三四五六七八九十"
 _PART_RE = re.compile(r"(?<![A-Za-z])par(?:t)?[\s_\-]*(\d{1,2}|[ivx]{1,4})(?![A-Za-z0-9])", re.I)
 _CN_PART_RE = re.compile(rf"第([\d{_CN_NUM}]{{1,3}})部")
-# ".5" side episodes (EP01.5) share the main episode's key; the ".5" is consumed so titles stay clean
-_EP_RE = re.compile(r"(?<![A-Za-z])ep(?:isode)?[\s_\-.]*(\d{1,3})(?:\.5(?!\d))?(?!\d)", re.I)
+# ".5" side episodes (EP01.5) get their own key (half=True); group 2 captures the ".5"
+_EP_RE = re.compile(r"(?<![A-Za-z])ep(?:isode)?[\s_\-.]*(\d{1,3})(\.5(?!\d))?(?!\d)", re.I)
 _CN_EP_RE = re.compile(rf"第([\d{_CN_NUM}]{{1,3}})集")
 _TRIM = " \t_-—–:：.、　|｜·・"
 
@@ -52,16 +52,17 @@ def roman_to_int(text: str) -> Optional[int]:
 class EpisodeKey:
     part: Optional[int]
     ep: int
+    half: bool = False  # ".5" side episode, e.g. EP02.5
 
     def _sort_tuple(self):
-        return (self.part or 0, self.ep)
+        return (self.part or 0, self.ep, self.half)
 
     def __lt__(self, other):
         return self._sort_tuple() < other._sort_tuple()
 
     @property
     def label(self) -> str:
-        return f"EP{self.ep:02d}"
+        return f"EP{self.ep:02d}" + (".5" if self.half else "")
 
     @property
     def display(self) -> str:
@@ -70,7 +71,8 @@ class EpisodeKey:
 
     def same_episode(self, other: "EpisodeKey") -> bool:
         """Loose match: same episode number and the parts don't contradict each other."""
-        return other.ep == self.ep and (other.part is None or self.part is None or other.part == self.part)
+        return (other.ep, other.half) == (self.ep, self.half) and \
+            (other.part is None or self.part is None or other.part == self.part)
 
     @property
     def id(self) -> str:
@@ -78,10 +80,10 @@ class EpisodeKey:
 
     @classmethod
     def from_id(cls, key_id: str) -> Optional["EpisodeKey"]:
-        m = re.fullmatch(r"(?:P(\d+)-)?EP(\d+)", key_id or "")
+        m = re.fullmatch(r"(?:P(\d+)-)?EP(\d+)(\.5)?", key_id or "")
         if not m:
             return None
-        return cls(int(m.group(1)) if m.group(1) else None, int(m.group(2)))
+        return cls(int(m.group(1)) if m.group(1) else None, int(m.group(2)), bool(m.group(3)))
 
 
 @dataclass(frozen=True)
@@ -131,6 +133,7 @@ def episode_span(text: str):
 def _parse(base: str, stem: str, ext: str) -> NameInfo:
     ep_match = _EP_RE.search(stem)
     ep_value = int(ep_match.group(1)) if ep_match else None
+    half = bool(ep_match and ep_match.group(2))
     if ep_match is None:
         ep_match = _CN_EP_RE.search(stem)
         ep_value = chinese_to_int(ep_match.group(1)) if ep_match else None
@@ -138,7 +141,7 @@ def _parse(base: str, stem: str, ext: str) -> NameInfo:
     if ep_match is None or ep_value is None:
         return NameInfo(base, stem, ext, None, _clean_title(stem))
 
-    key = EpisodeKey(_find_part(stem), ep_value)
+    key = EpisodeKey(_find_part(stem), ep_value, half)
     title = _clean_title(stem[ep_match.end():])
     if title:
         return NameInfo(base, stem, ext, key, title, True)
