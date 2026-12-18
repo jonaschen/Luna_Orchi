@@ -107,3 +107,6 @@ table.board input[type=text] { width: 100%; min-width: 90px; }
 #season-dialog::backdrop { background: rgba(0, 0, 0, .5); }
 .season-form { display: flex; flex-direction: column; gap: .75rem; }
 #season-pick { width: 100%; }
+
+#story-table tr.pending-row td { opacity: .6; }
+#story-table tr.pending-row .thumb { height: 28px; vertical-align: middle; }

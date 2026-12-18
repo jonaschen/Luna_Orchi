@@ -141,4 +141,22 @@ def build_board(files, state: dict, music_exts: Iterable[str],
         row["render_status"] = render_status(row, [f.name, row["image"]])
         music_rows.append(row)
 
-    return {"stories": sorted(stories, key=_sort_key), "music": sorted(music_rows, key=_sort_key)}
+    return {"stories": sorted(stories, key=_sort_key), "music": sorted(music_rows, key=_sort_key),
+            "pending": _pending(script_keyed, stories, images)}
+
+
+def _pending(script_keyed, stories, images) -> list:
+    """Scripts no narration row covers yet (whole-season progress). Title from the file name; callers may
+    replace it with the script heading."""
+    used = {r["script"] for r in stories if r.get("script")}
+    narrated = [EpisodeKey.from_id(r["key"]) for r in stories if r["key"]]
+    out = []
+    for path, key in script_keyed:
+        if key is None or path in used or any(key.same_episode(k) for k in narrated):
+            continue
+        _, img_auto = _match(key, images)
+        info = parse_name(os.path.basename(path))
+        out.append({"key": key.id, "ep": key.label, "label": key.display, "script": path,
+                    "title": info.title, "image": img_auto[0] if img_auto else None})
+    out.sort(key=lambda p: (EpisodeKey.from_id(p["key"]), p["script"]))
+    return out

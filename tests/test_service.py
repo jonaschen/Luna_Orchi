@@ -215,6 +215,11 @@ class ServiceImportAndScriptsTest(ServiceTestBase):
         self.svc.mark_script_sent("EP01_火床.md", True)
         self.assertTrue(self.svc.list_scripts()[0]["sent"])
         self.assertTrue(self.svc.board()["stories"][0]["script"].endswith("EP01_火床.md"))
+        with open(os.path.join(scripts, "EP02_雪.md"), "w", encoding="utf-8") as f:
+            f.write("# 雪地裡的名字\n本文")
+        self.svc.mark_script_sent("EP02_雪.md", True)
+        pending = self.svc.board()["pending"]
+        self.assertEqual([(p["ep"], p["title"], p["rel"], p["sent"]) for p in pending], [("EP02", "雪地裡的名字", "EP02_雪.md", True)])
         with self.assertRaises(ValueError):
             self.svc.read_script("../season1/EP01 火床.m4a")
 

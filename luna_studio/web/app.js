@@ -131,14 +131,35 @@ function visible(rows) {
   return rows.filter((r) => (showHidden || !r.hidden) && (!onlyTodo || r.render_status !== 'done' || !(r.youtube && r.youtube.video_id)));
 }
 
+// Episode order from a key id like "P7-EP02.5" (rows without a key go last).
+function keyOrder(key) {
+  const m = /^(?:P(\d+)-)?EP(\d+)(\.5)?$/.exec(key || '');
+  return m ? [0, +(m[1] || 0), +m[2], m[3] ? 1 : 0] : [1, 0, 0, 0];
+}
+const byKey = (a, b) => { const x = keyOrder(a.key), y = keyOrder(b.key); for (let i = 0; i < 4; i++) if (x[i] !== y[i]) return x[i] - y[i]; return 0; };
+
+function pendingRow(p) {
+  const img = p.image ? `<img class="thumb" loading="lazy" src="${fileUrl(p.image)}" alt="" title="封面已就緒">` : '';
+  return `<tr class="pending-row">
+    <td></td><td class="ep">${esc(p.ep)}</td>
+    <td colspan="4"><div class="name">${esc(p.title)}</div><div class="sub">尚無旁白音檔 ${img}</div></td>
+    <td>${p.sent ? '<span class="badge warn">已送出，等待下載</span>' : '<span class="badge none">待旁白</span>'}</td>
+    <td><a class="ghost small btn-link" href="#scripts" title="到稿件分頁複製朗讀版">📝 稿件</a></td></tr>`;
+}
+
 function renderBoard() {
   const b = App.board; if (!b) return;
   const stories = visible(b.stories), music = visible(b.music);
-  $('#story-table tbody').innerHTML = stories.map((r) => storyRow(r, b.files)).join('');
+  const pending = $('#show-pending').checked ? (b.pending || []) : [];  // always unfinished, so also in 只看未完成
+  const rows = stories.map((r) => ({ key: r.key, html: storyRow(r, b.files) }))
+    .concat(pending.map((p) => ({ key: p.key, html: pendingRow(p) })));
+  rows.sort(byKey);
+  $('#story-table tbody').innerHTML = rows.map((r) => r.html).join('');
   $('#music-table tbody').innerHTML = music.map((r) => musicRow(r, b.files)).join('');
-  $('#story-empty').style.display = stories.length ? 'none' : 'block';
+  $('#story-empty').style.display = rows.length ? 'none' : 'block';
   $('#music-empty').style.display = music.length ? 'none' : 'block';
-  $('#story-count').textContent = `${b.stories.length} 集 · 已渲染 ${b.stories.filter((r) => r.render_status === 'done').length}`;
+  $('#story-count').textContent = `${b.stories.length} 集 · 已渲染 ${b.stories.filter((r) => r.render_status === 'done').length}`
+    + ((b.pending || []).length ? ` · 待旁白 ${b.pending.length}` : '');
   $('#music-count').textContent = `${b.music.length} 首`;
   $$('select[data-slot]').forEach((s) => { s.value = s.dataset.value; });
   renderFolder(b);
@@ -200,6 +221,7 @@ function initBoard() {
     visible(App.board.music).forEach((r) => (e.target.checked ? App.selectedMusic.add(r.id) : App.selectedMusic.delete(r.id))); renderBoard();
   });
   $('#show-hidden').addEventListener('change', renderBoard);
+  $('#show-pending').addEventListener('change', renderBoard);
   $('#only-todo').addEventListener('change', renderBoard);
   $('#render-selected').addEventListener('click', guard(async () => {
     if (!App.selected.size) return toast('請先勾選集數', true);
@@ -378,4 +400,5 @@ window.LunaStudio = { api, $, $$, esc, toast, guard, fileUrl, loadBoard, pollJob
 document.addEventListener('DOMContentLoaded', guard(async () => {
   initTabs(); initBoard(); initFiles(); initJobs(); initSettings(); initModal();
   await loadWorkdirs(); await loadSettings(); await loadBoard(); pollJobs(); showTabFromHash();
+  window.addEventListener('hashchange', showTabFromHash);
 }));

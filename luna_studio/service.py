@@ -57,8 +57,17 @@ class StudioService(LibraryMixin, PublishingMixin, PipelineMixin):
 
     def board(self) -> dict:
         listing = self.workspace.list_media()
-        board = build_board(listing, self.state().snapshot(), self.settings.get()["music_exts"],
-                            self.script_index(), self.render_key())
+        snapshot = self.state().snapshot()
+        feature = self.extensions.get("scripts")
+        entries = feature.entries(self) if feature else []
+        board = build_board(listing, snapshot, self.settings.get()["music_exts"],
+                            [(e.key.id, e.path) for e in entries], self.render_key())
+        by_path = {e.path: e for e in entries}
+        sent = snapshot.get("scripts_sent", {})
+        for p in board["pending"]:  # script heading instead of the file-name title; scripts-tab state
+            entry = by_path.get(p["script"])
+            if entry:
+                p.update(title=entry.title, rel=entry.rel, sent=bool(sent.get(entry.rel)))
         audios = []
         for f in listing.audios:
             info = self.probe.probe(os.path.join(self.workspace.dir, f.name))

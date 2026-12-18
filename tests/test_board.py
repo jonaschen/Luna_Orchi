@@ -122,6 +122,21 @@ class BoardMatchingTest(unittest.TestCase):
                        scripts=[("EP04", "/s/EP04_a.md"), ("EP05", "/s/EP05_b.md")])
         self.assertEqual(b["stories"][0]["script"], "/s/EP04_a.md")
 
+    def test_pending_scripts_without_narration(self):
+        b = self.build(listing(images=["P7 EP02 封面.png"], audios=["EP01 x.m4a", "Other.m4a"]),
+                       rows={"Other.m4a": {"script": "/s/EP03_c.md"}},
+                       scripts=[("P7-EP01", "/s/EP01_a.md"), ("P7-EP02", "/s/EP02_b.md"),
+                                ("P7-EP03", "/s/EP03_c.md"), ("P7-EP02.5", "/s/EP02.5_d.md")])
+        pending = b["pending"]
+        self.assertEqual([p["script"] for p in pending], ["/s/EP02_b.md", "/s/EP02.5_d.md"])
+        self.assertEqual((pending[0]["key"], pending[0]["ep"], pending[0]["label"]), ("P7-EP02", "EP02", "Part7 EP02"))
+        self.assertEqual(pending[0]["title"], "b")
+        self.assertEqual(pending[0]["image"], "P7 EP02 封面.png")
+        self.assertIsNone(pending[1]["image"])
+
+    def test_no_scripts_no_pending(self):
+        self.assertEqual(self.build(listing(audios=["EP01 x.m4a"]))["pending"], [])
+
     def test_half_episode_is_its_own_row(self):
         b = self.build(listing(images=["EP02 a.png", "EP02.5 b.png"], audios=["EP02 主篇.m4a", "EP02.5 間章.m4a"]),
                        scripts=[("EP02", "/s/EP02_a.md"), ("EP02.5", "/s/EP02.5_b.md")])
