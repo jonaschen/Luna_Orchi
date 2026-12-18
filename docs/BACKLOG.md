@@ -61,7 +61,15 @@ Status legend: `[ ]` todo · `[~]` in progress · `[x]` done（附 commit）
       (`bible --check` validates filename/heading EP, duplicates, gaps, superseded lines; skill §4) (6d2900e)
 - [x] S8-3 Skill hands off to S7-3 pipeline for daily upload (`daily` accepts absolute / root-relative script
       paths inside scripts_dir; skill §5 covers workdir lookup, exit codes, NotebookLM manual loop) (0d949cb)
-- [ ] S8-4 Evaluate alternative narration tools (e.g. Gemini TTS / other TTS) as providers behind S7-2
+- [x] S8-4 Evaluate alternative narration tools (e.g. Gemini TTS / other TTS) as providers behind S7-2
+      → docs/NARRATION_PROVIDERS.md (comparison, trial order, how to plug in via narration_commands) (COMMIT_S84)
+
+## Sprint 9 — Follow-ups found in Sprint 8 (proposed; PO to prioritise)
+- [ ] S9-1 Narration plain text: Markdown → speakable text (strip headings/tables/quotes/rules, optional skip of
+      the opening guide) exposed to command providers as `{plain_text_file}` (pure function, TDD)
+- [ ] S9-2 Half episodes: `EP01.5` must not share the board key with `EP01` (naming/board/import; TDD)
+- [ ] S9-3 Reference `gemini_tts` command-provider script (chunking + ffmpeg concat to .m4a, key from env)
+      — BLOCKED until the PO picks the tool to trial and has an API key
 
 ## Sprint log
 (每個 sprint 結束時記錄：完成項目、測試數、遺留問題)
@@ -84,3 +92,7 @@ Status legend: `[ ]` todo · `[~]` in progress · `[x]` done（附 commit）
   regression test each (tests/test_review_fixes.py). 192 tests green.
   BLOCKED: Sprint 8 waits for the PO's answer on where the world bible lives. Scheduled sessions should NOT
   start S8 without that answer; do only small hardening tasks or report status.
+- Sprint 8 done (PO: bible = existing PROJECT_MEMORY.md + 世界觀 folders). New `bible` module/CLI (index,
+  `--check`, `--log` canon log), skill `.claude/skills/story-bible/`, `daily` accepts any script path inside
+  scripts_dir, script-title parser fixed on all real episode layouts, narration tools evaluated.
+  Next: Sprint 9. S9-1 and S9-2 may be done by scheduled sessions; S9-3 waits for the PO.
