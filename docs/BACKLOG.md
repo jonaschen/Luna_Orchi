@@ -77,7 +77,7 @@ Status legend: `[ ]` todo · `[~]` in progress · `[x]` done（附 commit）
 > Claude session after review. Not adopted: the "rclone shared client-id limit in 2027" claim (unverified).
 
 ## Sprint 10 — Guard rails & foundation (plan Sprint A)
-- [ ] S10-1 Half episodes: `EP02.5` gets its own key (`P2-EP02.5`) in naming/board/import/scripts (was S9-2; TDD)
+- [x] S10-1 Half episodes: `EP02.5` gets its own key (`P2-EP02.5`) in naming/board/import/scripts (was S9-2; TDD) (8510773)
 - [ ] S10-2 Git guard (pure checker + hook installer): block files > 500 KB, media/zip, anything under story
       folders, and OAuth secrets (`client_secret`, `refresh_token`, `ya29.`, `GOCSPX-`) in staged changes
 - [ ] S10-3 `run.sh` subcommands: default = check ffmpeg/rclone, refresh .venv when requirements change, start UI;
