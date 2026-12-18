@@ -95,8 +95,11 @@ Status legend: `[ ]` todo · `[~]` in progress · `[x]` done（附 commit）
 - [x] S11-2 Gemini theme-song prompt template (filled from title + synopsis); copying marks the active episode.
       Own setting `theme_song_prompt` (stored `notebooklm_prompts` lists would hide a new default); synopsis =
       opening story text (recap first) cut at a sentence end; active episode in state `active_script` (6f91e29)
-- [ ] S11-3 Smart import: match downloads by title slug (EN/ZH) against the season's scripts; fall back to the
-      episode copied/sent in the last 60 min; confidence + source shown; auto-rescan on tab focus
+- [x] S11-3 Smart import: match downloads by title slug (EN/ZH) against the season's scripts; fall back to the
+      episode copied/sent in the last 60 min; confidence + source shown; auto-rescan on tab focus.
+      `matching.py`: EP in name (1.0) → EN words / ZH bigram containment ≥0.6 with a 0.15 margin (≤0.9) →
+      active episode (0.3, never auto-ticked). On 335 real downloads vs every season: 3 title matches, 0 wrong;
+      NotebookLM invents its own titles, so the active-episode fallback is the main path (3f8b2d8)
 - [ ] S11-4 "New season from story DB": pick line + part from the `bible` index → create folder + scripts_dir/series
 
 ## Sprint 12 — Board & audio quality (plan Sprint C)
