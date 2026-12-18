@@ -62,7 +62,7 @@ Status legend: `[ ]` todo · `[~]` in progress · `[x]` done（附 commit）
 - [x] S8-3 Skill hands off to S7-3 pipeline for daily upload (`daily` accepts absolute / root-relative script
       paths inside scripts_dir; skill §5 covers workdir lookup, exit codes, NotebookLM manual loop) (0d949cb)
 - [x] S8-4 Evaluate alternative narration tools (e.g. Gemini TTS / other TTS) as providers behind S7-2
-      → docs/NARRATION_PROVIDERS.md (comparison, trial order, how to plug in via narration_commands) (COMMIT_S84)
+      → docs/NARRATION_PROVIDERS.md (comparison, trial order, how to plug in via narration_commands) (7c86f84)
 
 ## Sprint 9 — Follow-ups found in Sprint 8 (proposed; PO to prioritise)
 - [ ] S9-1 Narration plain text: Markdown → speakable text (strip headings/tables/quotes/rules, optional skip of
