@@ -12,6 +12,7 @@
     python3 -m luna_studio providers                         # narration providers
     python3 -m luna_studio daily   --workdir W SCRIPT.md [--provider command:x] [--publish-at ISO]
     python3 -m luna_studio chatgpt-import --zip 匯出.zip [--out 資料夾] [--rules 關鍵字.json] [--all]
+    python3 -m luna_studio guard   (--staged | --tree | --install-hooks)   # public-repo guard
     python3 -m luna_studio bible   [--db 故事資料庫] [--log 摘要 --line 故事線 [--source 檔案] | --check 稿件]
 
 Exit codes: 0 ok, 1 a task failed, 2 bad input, 3 waiting for a manual step (e.g. NotebookLM).
@@ -27,7 +28,7 @@ from .config import SettingsStore
 from .service import StudioService, check_dependencies
 
 COMMANDS = ("serve", "board", "render", "publish", "import", "scripts", "meta", "folder", "folders",
-            "providers", "daily", "bible", "chatgpt-import")
+            "providers", "daily", "bible", "chatgpt-import", "guard")
 
 
 def _service(args) -> StudioService:
@@ -257,6 +258,21 @@ def cmd_chatgpt_import(args):
     return 0
 
 
+def cmd_guard(args):
+    from . import gitguard
+    if args.install_hooks:
+        result = gitguard.install_hooks(args.root)
+        _emit(args, result, [f"已安裝：{'、'.join(result['installed']) or '（無）'}"] +
+              ([f"略過（已有別的 hook，未覆寫）：{'、'.join(result['skipped'])}"] if result["skipped"] else []))
+        return 0
+    problems = gitguard.scan_tree(args.root) if args.tree else gitguard.scan_staged(args.root)
+    lines = [f"✗ {path}：{'；'.join(reasons)}" for path, reasons in problems]
+    _emit(args, {"ok": not problems, "problems": [{"path": p, "reasons": r} for p, r in problems]},
+          lines + ([f"公開 repo 防護：擋下 {len(problems)} 個檔案（用 git restore --staged <檔案> 移除）"]
+                   if problems else ["公開 repo 防護：通過"]))
+    return 1 if problems else 0
+
+
 # ---- parser ---------------------------------------------------------------
 def build_parser():
     common = argparse.ArgumentParser(add_help=False)
@@ -334,6 +350,13 @@ def build_parser():
     p.add_argument("--rules", help="分類關鍵字 JSON（預設：輸出資料夾內的 分類關鍵字.json）")
     p.add_argument("--all", action="store_true", help="與故事無關的對話也一併匯出到「未分類」")
     p.set_defaults(func=cmd_chatgpt_import)
+
+    p = sub.add_parser("guard", parents=[common], help="公開 repo 防護：擋下非程式碼、媒體、大檔與金鑰")
+    mode = p.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--staged", action="store_true", help="檢查暫存區（pre-commit）")
+    mode.add_argument("--tree", action="store_true", help="檢查 HEAD 的整棵樹（pre-push）")
+    mode.add_argument("--install-hooks", action="store_true", help="安裝 pre-commit／pre-push hook")
+    p.set_defaults(func=cmd_guard)
     return parser
 
 
