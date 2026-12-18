@@ -126,7 +126,10 @@ Status legend: `[ ]` todo · `[~]` in progress · `[x]` done（附 commit）
 - [x] S13-2 Batch schedule: start time + every N days → incremental publishAt.
       `schedule.py` (pure: future start, 1–60 days, UTC "Z"); `schedule_rows` in episode order, skips rows already
       on YouTube; `/api/schedule` (+ clear); 「📅 排程選取」 dialog with preview, 📅 badge per row (58ba707)
-- [ ] S13-3 Quota guard (default 5 uploads/day): render now, defer uploads (`deferred_quota`), resume next day
+- [x] S13-3 Quota guard (default 5 uploads/day): render now, defer uploads (`deferred_quota`), resume next day.
+      `quota.py`: global upload log in the config dir (quota is per GCP project), Pacific-midnight day, allowance
+      minus in-flight uploads; over-limit rows deferred per folder, task re-checks at run time; server thread
+      resumes every 30 min (current folder) + button; `daily` → `deferred_quota`, exit code 4 (9828553)
 - [ ] S13-4 README: one Google Cloud project for YouTube + Drive (own rclone client_id: rclone warns the shared
       one is rate limited from 2027-04-01); OAuth consent "In production" to avoid 7-day
       token expiry (unverified-app caveats)
