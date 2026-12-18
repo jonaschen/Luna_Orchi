@@ -30,6 +30,21 @@ class ScriptMetaTest(unittest.TestCase):
         meta = parse_script_meta("# EP01　第三聲沒有來\n\n*The Third Call*\n")
         self.assertEqual(meta["episode_title"], "第三聲沒有來")
 
+    def test_episode_marker_at_end_of_h1_title_in_next_heading(self):
+        meta = parse_script_meta("# 《系列甲》第二部・線A EP09\n## 雪中的名字\n### A Name in Snow\n\n> 篇章定位\n")
+        self.assertEqual(meta["episode_title"], "雪中的名字")
+        self.assertEqual(meta["series_title"], "《系列甲》第二部・線A")
+        meta = parse_script_meta("# *Series A*, Part II — Thread, EP10\n## First, Let Us See\n")
+        self.assertEqual(meta["episode_title"], "First, Let Us See")
+
+    def test_half_episode_and_emphasis_in_heading(self):
+        meta = parse_script_meta("# Ep 1.5 — *The Night Falls*\n### Part Two\n")
+        self.assertEqual(meta["episode_title"], "The Night Falls")
+        meta = parse_script_meta("# 《系列乙》EP16 · 湖畔（By the Water）\n")
+        self.assertEqual(meta["episode_title"], "湖畔（By the Water）")
+        meta = parse_script_meta("# Ep 04 — *Two Ways/Three Ways*\n")
+        self.assertEqual(meta["episode_title"], "Two Ways/Three Ways")
+
     def test_no_heading(self):
         self.assertEqual(parse_script_meta("just text"),
                          {"title": "", "subtitle": "", "episode_title": "", "series_title": ""})

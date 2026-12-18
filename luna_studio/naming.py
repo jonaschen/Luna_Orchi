@@ -15,9 +15,10 @@ _ROMAN = {"I": 1, "V": 5, "X": 10}
 _CN_NUM = "零一二兩三四五六七八九十"
 _PART_RE = re.compile(r"(?<![A-Za-z])par(?:t)?[\s_\-]*(\d{1,2}|[ivx]{1,4})(?![A-Za-z0-9])", re.I)
 _CN_PART_RE = re.compile(rf"第([\d{_CN_NUM}]{{1,3}})部")
-_EP_RE = re.compile(r"(?<![A-Za-z])ep(?:isode)?[\s_\-.]*(\d{1,3})(?!\d)", re.I)
+# ".5" side episodes (EP01.5) share the main episode's key; the ".5" is consumed so titles stay clean
+_EP_RE = re.compile(r"(?<![A-Za-z])ep(?:isode)?[\s_\-.]*(\d{1,3})(?:\.5(?!\d))?(?!\d)", re.I)
 _CN_EP_RE = re.compile(rf"第([\d{_CN_NUM}]{{1,3}})集")
-_TRIM = " \t_-—–:：.、　|｜"
+_TRIM = " \t_-—–:：.、　|｜·・"
 
 
 def chinese_to_int(text: str) -> Optional[int]:
@@ -90,6 +91,7 @@ class NameInfo:
     ext: str
     key: Optional[EpisodeKey]
     title: str
+    title_after_episode: bool = False  # False: title fell back to the text before the EP marker
 
 
 def _clean_title(text: str) -> str:
@@ -112,8 +114,21 @@ def _find_part(stem: str) -> Optional[int]:
 def parse_name(filename: str) -> NameInfo:
     base = os.path.basename(filename)
     stem, ext = os.path.splitext(base)
-    ext = ext.lower()
+    return _parse(base, stem, ext.lower())
 
+
+def parse_text(text: str) -> NameInfo:
+    """Like parse_name for free text such as a Markdown heading (no path or extension handling)."""
+    return _parse(text, text, "")
+
+
+def episode_span(text: str):
+    """(start, end) of the episode marker in text, or None."""
+    m = _EP_RE.search(text) or _CN_EP_RE.search(text)
+    return m.span() if m else None
+
+
+def _parse(base: str, stem: str, ext: str) -> NameInfo:
     ep_match = _EP_RE.search(stem)
     ep_value = int(ep_match.group(1)) if ep_match else None
     if ep_match is None:
@@ -125,9 +140,9 @@ def parse_name(filename: str) -> NameInfo:
 
     key = EpisodeKey(_find_part(stem), ep_value)
     title = _clean_title(stem[ep_match.end():])
-    if not title:
-        before = _PART_RE.sub("", stem[:ep_match.start()])
-        before = _CN_PART_RE.sub("", before)
-        before = re.sub(r"(?i)^\s*new\b", "", before)
-        title = _clean_title(before)
-    return NameInfo(base, stem, ext, key, title)
+    if title:
+        return NameInfo(base, stem, ext, key, title, True)
+    before = _PART_RE.sub("", stem[:ep_match.start()])
+    before = _CN_PART_RE.sub("", before)
+    before = re.sub(r"(?i)^\s*new\b", "", before)
+    return NameInfo(base, stem, ext, key, _clean_title(before))

@@ -4,7 +4,7 @@ import re
 from dataclasses import dataclass
 from typing import List, Optional
 
-from .naming import EpisodeKey, parse_name
+from .naming import EpisodeKey, episode_span, parse_name, parse_text
 
 SCRIPT_EXTS = (".md", ".txt")
 
@@ -18,20 +18,37 @@ class ScriptEntry:
     size: int
 
 
+def _strip_emphasis(text: str) -> str:
+    return re.sub(r"(?<!\w)[*_]{1,3}|[*_]{1,3}(?!\w)", "", text).strip(" ,，、—–-:：")
+
+
 def parse_script_meta(text: str) -> dict:
-    """Title = first H1/H2 that names an episode (else the H1); subtitle = next italic line."""
+    """Title = first H1/H2 that names an episode (else the H1); subtitle = next italic line.
+
+    When the episode heading ends with its EP marker ("# 系列 第二部 EP09"), the episode title is the
+    heading right below it ("## 雪中的名字") and the text before the marker is the series title.
+    """
     lines = text.lstrip("\ufeff").splitlines()
     headings = [(i, m.group(1), m.group(2).strip()) for i, line in enumerate(lines)
-                for m in [re.match(r"^(#{1,2})\s+(\S.*)$", line)] if m]
-    h1 = next(((i, t) for i, level, t in headings if level == "#"), None)
-    episode = next(((i, t) for i, _, t in headings if parse_name(t).key), None)
+                for m in [re.match(r"^(#{1,3})\s+(\S.*)$", line)] if m]
+    top = [(i, level, t) for i, level, t in headings if len(level) <= 2]
+    h1 = next(((i, t) for i, level, t in top if level == "#"), None)
+    episode = next(((i, t) for i, _, t in top if parse_text(t).key), None)
     chosen = episode or h1
     meta = {"title": "", "subtitle": "", "episode_title": "", "series_title": ""}
     if not chosen:
         return meta
     index, title = chosen
     meta["title"] = title
-    meta["episode_title"] = parse_name(title).title if episode else title
+    meta["episode_title"] = title
+    if episode:
+        info = parse_text(title)
+        meta["episode_title"] = _strip_emphasis(info.title)
+        following = next((l for l in lines[index + 1:] if l.strip()), "")
+        below = re.match(r"^#{2,3}\s+(\S.*)$", following)
+        if not info.title_after_episode and below:
+            meta["episode_title"] = _strip_emphasis(below.group(1))
+            meta["series_title"] = _strip_emphasis(title[:episode_span(title)[0]])
     if h1 and episode and h1[0] != episode[0]:
         meta["series_title"] = h1[1]
     for follow in lines[index + 1:index + 8]:
