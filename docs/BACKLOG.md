@@ -86,7 +86,8 @@ Status legend: `[ ]` todo · `[~]` in progress · `[x]` done（附 commit）
       `test`; `sync` (rclone bisync story DB ↔ Drive, excluding *.bak/*.tmp, then `bible` summary);
       `backup` (guard + tests green → show summary → push); also passes any CLI command through and
       installs the guard hooks. Logic in `luna_studio/workstation.py` + `sync`/`backup` CLI (e2bb02f)
-- [ ] S10-4 GitHub Actions CI (ffmpeg + unittest) — outward-facing: ask the PO before enabling
+- [ ] S10-4 GitHub Actions CI (ffmpeg + unittest) — BLOCKED: outward-facing, waiting for the PO; scheduled sessions
+      skip it and continue with Sprint 11
 
 ## Sprint 11 — NotebookLM speed-up (plan Sprint B)
 - [ ] S11-1 `clean_script_for_narration` (pure): strip author notes / continuity notes / revision logs / tables /
