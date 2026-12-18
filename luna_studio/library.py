@@ -6,6 +6,7 @@ import shutil
 from . import importer
 from .naming import EpisodeKey
 from .scripts import parse_script_meta
+from .matching import suggest_episode
 from .metadata import fill_template
 from .narration_text import clean_script_for_narration, synopsis
 
@@ -62,8 +63,14 @@ class LibraryMixin:
     # ---- downloads import ----------------------------------------------------
     def scan_downloads(self) -> list:
         s = self.settings.get()
-        imported = set(self.state().snapshot().get("imported", []))
-        return importer.scan_downloads(s["downloads_dir"], s["import_days"], imported, s["music_exts"])
+        snap = self.state().snapshot()
+        items = importer.scan_downloads(s["downloads_dir"], s["import_days"], set(snap.get("imported", [])),
+                                        s["music_exts"])
+        scripts = [{"rel": e.rel, "key": e.key, "title": e.title} for e in self.extensions["scripts"].entries(self)]
+        active, now = snap.get("active_script") or {}, time.time()
+        for item in items:
+            item.update(suggest_episode(item["name"], scripts, active, now))
+        return items
 
     def import_downloads(self, items: list) -> list:
         s = self.settings.get()

@@ -129,6 +129,26 @@ class ServiceImportAndScriptsTest(ServiceTestBase):
         self.assertEqual(self.svc.state().roles(), {"EP05 主題曲.m4a": "music"})
         self.assertEqual(self.svc.scan_downloads(), [])
 
+    def test_scan_suggests_episode_from_season_scripts(self):
+        scripts = os.path.join(self.root, "stories")
+        os.makedirs(scripts)
+        for name, body in (("EP01_火床.md", "# 火床留下的東西\n本文"),
+                           ("EP02_The_Question_Asked_Correctly.md", "# EP02\n## The Question Asked Correctly\n本文")):
+            with open(os.path.join(scripts, name), "w", encoding="utf-8") as f:
+                f.write(body)
+        self.svc.update_folder({"scripts_dir": "stories"})
+        touch(os.path.join(self.downloads, "The_Question_Asked_Correctly (1).png"), b"img")
+        touch(os.path.join(self.downloads, "劃界與平安歸來.m4a"), b"aud")
+        touch(os.path.join(self.downloads, "EP01_x.m4a"), b"aud2")
+        self.svc.mark_script_active("EP01_火床.md")
+        scan = {e["name"]: e for e in self.svc.scan_downloads()}
+        png = scan["The_Question_Asked_Correctly (1).png"]
+        self.assertEqual((png["label"], png["source"]), ("EP02", "title"))
+        self.assertEqual(png["title"], "The Question Asked Correctly")
+        aud = scan["劃界與平安歸來.m4a"]
+        self.assertEqual((aud["label"], aud["title"], aud["source"]), ("EP01", "火床留下的東西", "active"))
+        self.assertEqual((scan["EP01_x.m4a"]["source"], scan["EP01_x.m4a"]["confidence"]), ("filename", 1.0))
+
     def test_import_rejects_traversal(self):
         with self.assertRaises(ValueError):
             self.svc.import_downloads([{"name": "../secret.png", "label": "EP01", "title": "x", "role": "image"}])

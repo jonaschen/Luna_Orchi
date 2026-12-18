@@ -88,14 +88,22 @@
       : `<button class="icon" data-listen="${esc(url)}" title="試聽">▶</button>`;
   }
 
+  // How the episode was guessed (S11-3): file name EP marker, title match, or the episode copied last.
+  function sourceBadge(d) {
+    if (d.source === 'filename') return '<div class="badge ok small" title="檔名裡有集數">檔名集數</div>';
+    if (d.source === 'title') return `<div class="badge ok small" title="檔名與劇本標題相符">標題相符 ${Math.round(d.confidence * 100)}%</div>`;
+    if (d.source === 'active') return '<div class="badge warn small" title="檔名認不出集數；這是你最近一小時複製過的集數，請確認後再勾選">最近複製的集數？</div>';
+    return '';
+  }
+
   function renderDownloads() {
     $('#import-empty').style.display = W.downloads.length ? 'none' : 'block';
     $('#import-table tbody').innerHTML = W.downloads.map((d, i) => `<tr data-i="${i}">
-      <td><input type="checkbox" class="imp-pick" ${d.label ? 'checked' : ''}></td>
+      <td><input type="checkbox" class="imp-pick" ${d.label && d.source !== 'active' ? 'checked' : ''}></td>
       <td>${preview(d)}</td>
       <td><div class="name">${esc(d.name)}</div><div class="sub">${new Date(d.mtime * 1000).toLocaleString()}</div></td>
       <td>${d.role === 'image' ? '圖片' : `<select class="imp-role"><option value="narration" ${d.role === 'narration' ? 'selected' : ''}>旁白</option><option value="music" ${d.role === 'music' ? 'selected' : ''}>主題曲</option></select>`}</td>
-      <td><input type="text" class="imp-label" list="ep-labels" value="${esc(d.label)}" placeholder="EP05"></td>
+      <td><input type="text" class="imp-label" list="ep-labels" value="${esc(d.label)}" placeholder="EP05">${sourceBadge(d)}</td>
       <td><input type="text" class="imp-title" value="${esc(d.title)}"></td>
       <td><select class="imp-action"><option value="move">移動</option><option value="copy">複製</option></select></td></tr>`).join('');
   }
@@ -148,6 +156,14 @@
 
   document.addEventListener('DOMContentLoaded', () => {
     initScripts(); initImport(); initSettingsExtras();
+    // Coming back from NotebookLM / Gemini: rescan the downloads if the import tab is open.
+    let lastScan = 0;
+    const rescanIfImportOpen = () => {
+      if (document.hidden || !$('#tab-import').classList.contains('active') || Date.now() - lastScan < 3000) return;
+      lastScan = Date.now(); loadDownloads().catch((err) => toast(err.message, true));
+    };
+    window.addEventListener('focus', rescanIfImportOpen);
+    document.addEventListener('visibilitychange', rescanIfImportOpen);
     document.addEventListener('tab-shown', (e) => {
       if (e.detail === 'scripts') loadScripts().catch((err) => toast(err.message, true));
       if (e.detail === 'import') loadDownloads().catch((err) => toast(err.message, true));

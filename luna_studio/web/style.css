@@ -101,3 +101,4 @@ table.board input[type=text] { width: 100%; min-width: 90px; }
 
 #scripts-table tr.active-ep td { background: rgba(255, 196, 92, .12); }
 #s-theme_song_prompt { width: 100%; }
+#import-table .badge { display: block; width: fit-content; margin-top: .25rem; }
