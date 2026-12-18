@@ -80,7 +80,7 @@ Status legend: `[ ]` todo · `[~]` in progress · `[x]` done（附 commit）
 - [x] S10-1 Half episodes: `EP02.5` gets its own key (`P2-EP02.5`) in naming/board/import/scripts (was S9-2; TDD) (8510773)
 - [x] S10-2 Git guard (pure checker + hook installer): block files > 500 KB, media/zip, anything under story
       folders, and OAuth secrets in staged changes. Whitelist-based (blocks `git add -f` too); `guard --staged|--tree|
-      --install-hooks`; hooks installed locally (6dcf817)
+      --install-hooks`; hooks installed locally (e40b8cd)
 - [ ] S10-3 `run.sh` subcommands: default = check ffmpeg/rclone, refresh .venv when requirements change, start UI;
       `test`; `sync` (rclone bisync story DB ↔ Drive, excluding *.bak/*.tmp, then `bible` summary);
       `backup` (guard + tests green → show summary → push)
