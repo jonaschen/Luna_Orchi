@@ -11,6 +11,7 @@
 !/requirements-dev.txt
 !/run.sh
 !/CLAUDE.md
+!/.github/
 # Claude Code skills only (never settings.local.json, locks, or session data)
 !/.claude/
 /.claude/*

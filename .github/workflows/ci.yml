@@ -1,0 +1,30 @@
+name: tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install ffmpeg
+        run: sudo apt-get update -q && sudo apt-get install -y -q ffmpeg
+      - name: Public-repo guard
+        run: python3 -m luna_studio guard --tree
+      - name: Unit + ffmpeg integration tests
+        env:
+          LUNA_STUDIO_HOME: ${{ runner.temp }}/luna_cfg
+        run: |
+          git config --global user.email "ci@example.com"
+          git config --global user.name "ci"
+          python3 -m unittest discover -s tests -v
