@@ -8,6 +8,7 @@ Built-ins:
   command:<name>  any local TTS CLI from settings["narration_commands"][name]:
                   {"name": "顯示名稱", "argv": ["tts", "--in", "{script}", "--out", "{output}"], "ext": ".m4a"}
                   placeholders: {script} {output} {title} {ep} {series} {text_file}
+                  {plain_text_file} (clean narration text: no author notes, guide or Markdown)
 """
 import collections
 import os
@@ -18,8 +19,9 @@ from dataclasses import dataclass
 from typing import Callable, Dict, List
 
 from .importer import build_import_name
+from .narration_text import clean_script_for_narration
 
-_PLACEHOLDERS = ("script", "output", "title", "ep", "series", "text_file")
+_PLACEHOLDERS = ("script", "output", "title", "ep", "series", "text_file", "plain_text_file")
 
 
 class NeedsManualStep(Exception):
@@ -82,8 +84,12 @@ class CommandProvider:
         with tempfile.NamedTemporaryFile("w", suffix=".txt", delete=False, encoding="utf-8") as tf:
             tf.write(text)
             text_file = tf.name
+        with tempfile.NamedTemporaryFile("w", suffix=".txt", delete=False, encoding="utf-8") as tf:
+            tf.write(clean_script_for_narration(text))
+            plain_text_file = tf.name
         values = {"script": request.script_path, "output": partial, "title": request.title,
-                  "ep": request.ep_label, "series": request.series, "text_file": text_file}
+                  "ep": request.ep_label, "series": request.series, "text_file": text_file,
+                  "plain_text_file": plain_text_file}
         stderr_tail = collections.deque(maxlen=20)
         try:
             proc = subprocess.Popen(self._format(values), stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
@@ -113,6 +119,7 @@ class CommandProvider:
             return output
         finally:
             os.unlink(text_file)
+            os.unlink(plain_text_file)
             if os.path.exists(partial):
                 os.remove(partial)
 

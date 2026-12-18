@@ -145,6 +145,8 @@ class ServiceImportAndScriptsTest(ServiceTestBase):
         self.assertEqual(listing[0]["title"], "火床留下的東西")
         self.assertTrue(listing[0]["has_narration"])
         self.assertIn("本文", self.svc.read_script("EP01_火床.md")["text"])
+        self.assertIn("本文", self.svc.read_script("EP01_火床.md")["clean_text"])
+        self.assertNotIn("*What", self.svc.read_script("EP01_火床.md")["clean_text"])
         self.svc.mark_script_sent("EP01_火床.md", True)
         self.assertTrue(self.svc.list_scripts()[0]["sent"])
         self.assertTrue(self.svc.board()["stories"][0]["script"].endswith("EP01_火床.md"))

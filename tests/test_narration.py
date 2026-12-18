@@ -46,6 +46,21 @@ class ProviderTest(unittest.TestCase):
             self.assertEqual(os.path.basename(out), "EP01 火床.m4a")
             self.assertTrue(os.path.getsize(out) > 0)
 
+    def test_plain_text_file_gets_clean_narration_text(self):
+        with tempfile.TemporaryDirectory() as d:
+            script = os.path.join(d, "EP01.md")
+            with open(script, "w", encoding="utf-8") as f:
+                f.write("# EP01 標題\n\n## 1.1　開始\n\n**故事**本文。\n\n## Continuity Notes\n- 作者筆記\n")
+            copy_cmd = {"argv": ["python3", "-c", "import shutil, sys; shutil.copy(sys.argv[1], sys.argv[2])",
+                                 "{plain_text_file}", "{output}"], "ext": ".txt"}
+            out = CommandProvider("copy", copy_cmd).generate(NarrationRequest(script, "EP01", "標題", d, ""),
+                                                             check_cancel=lambda: None)
+            with open(out, encoding="utf-8") as f:
+                text = f.read()
+            self.assertIn("故事本文。", text)
+            self.assertNotIn("作者筆記", text)
+            self.assertNotIn("**", text)
+
     def test_command_failure_reports_stderr(self):
         with tempfile.TemporaryDirectory() as d:
             req = NarrationRequest(touch(os.path.join(d, "a.md")), "EP01", "x", d, "")

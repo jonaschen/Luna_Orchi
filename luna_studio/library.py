@@ -5,6 +5,7 @@ import shutil
 from . import importer
 from .naming import EpisodeKey
 from .scripts import parse_script_meta
+from .narration_text import clean_script_for_narration
 
 
 def unique_name(directory: str, name: str) -> str:
@@ -36,7 +37,7 @@ class LibraryMixin:
         path = self.extensions["scripts"].resolve(self, rel)
         with open(path, encoding="utf-8", errors="replace") as f:
             text = f.read()
-        return dict(parse_script_meta(text), text=text, rel=rel)
+        return dict(parse_script_meta(text), text=text, clean_text=clean_script_for_narration(text), rel=rel)
 
     def mark_script_sent(self, rel: str, sent: bool):
         self.extensions["scripts"].resolve(self, rel)

@@ -33,6 +33,7 @@
       <td class="muted">${Math.round(s.size / 3).toLocaleString()}</td>
       <td>${s.has_narration ? '<span class="badge ok">已有音檔</span>' : s.sent ? '<span class="badge warn">已送出，等待下載</span>' : '<span class="badge none">待送出</span>'}</td>
       <td><a class="ghost small btn-link" href="/script-file?rel=${encodeURIComponent(s.rel)}">⬇ .md</a>
+          <button class="ghost small" data-copy-clean="${esc(s.rel)}" title="去掉作者筆記、角色地理導覽、表格與 Markdown 符號，適合貼進 NotebookLM 或 TTS">複製朗讀版</button>
           <button class="ghost small" data-copy-script="${esc(s.rel)}">複製全文</button>
           <button class="icon" data-view="${esc(s.rel)}" title="預覽">👁</button></td>
       <td><div class="prompt-btns">${W.prompts.map((p, i) => `<button class="ghost small" data-prompt="${i}" data-rel="${esc(s.rel)}">${esc(p.name)}</button>`).join('')}</div></td>
@@ -45,6 +46,7 @@
     table.addEventListener('click', guard(async (e) => {
       const btn = e.target.closest('button'); if (!btn) return;
       if (btn.dataset.copyScript) { const d = await api('GET', '/api/script?rel=' + encodeURIComponent(btn.dataset.copyScript)); await copy(d.text, '全文'); }
+      else if (btn.dataset.copyClean) { const d = await api('GET', '/api/script?rel=' + encodeURIComponent(btn.dataset.copyClean)); await copy(d.clean_text, '朗讀版'); }
       else if (btn.dataset.prompt) {
         const s = W.scripts.find((x) => x.rel === btn.dataset.rel); await copy(fill(W.prompts[+btn.dataset.prompt].text, s), '提示詞');
       } else if (btn.dataset.view) {
