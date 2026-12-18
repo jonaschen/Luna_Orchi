@@ -1,11 +1,13 @@
 """Story-script and Downloads-import use-cases (mixed into StudioService)."""
 import os
+import time
 import shutil
 
 from . import importer
 from .naming import EpisodeKey
 from .scripts import parse_script_meta
-from .narration_text import clean_script_for_narration
+from .metadata import fill_template
+from .narration_text import clean_script_for_narration, synopsis
 
 
 def unique_name(directory: str, name: str) -> str:
@@ -38,6 +40,20 @@ class LibraryMixin:
         with open(path, encoding="utf-8", errors="replace") as f:
             text = f.read()
         return dict(parse_script_meta(text), text=text, clean_text=clean_script_for_narration(text), rel=rel)
+
+    def theme_song_prompt(self, rel: str) -> str:
+        data = self.read_script(rel)
+        key = next((e.key.label for e in self.extensions["scripts"].entries(self) if e.rel == rel), "")
+        return fill_template(self.settings.get()["theme_song_prompt"], {
+            "series": self.state().folder().get("series_name", ""), "ep": key,
+            "title": data["episode_title"] or data["title"], "synopsis": synopsis(data["text"])})
+
+    def mark_script_active(self, rel: str, now: float = None):
+        self.extensions["scripts"].resolve(self, rel)
+        self.state().set_active_script(rel, time.time() if now is None else now)
+
+    def active_script(self) -> dict:
+        return self.state().snapshot().get("active_script") or {}
 
     def mark_script_sent(self, rel: str, sent: bool):
         self.extensions["scripts"].resolve(self, rel)

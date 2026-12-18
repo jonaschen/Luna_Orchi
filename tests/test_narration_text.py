@@ -1,7 +1,7 @@
 """S11-1: Markdown episode script → clean narration text (synthetic samples of the real layouts)."""
 import unittest
 
-from luna_studio.narration_text import clean_script_for_narration as clean
+from luna_studio.narration_text import clean_script_for_narration as clean, synopsis
 
 FOREST_LIKE = """# 《系列甲》第二部・線A EP09
 ## 雪中的名字
@@ -144,6 +144,25 @@ class CleanScriptTest(unittest.TestCase):
 
     def test_empty(self):
         self.assertEqual(clean(""), "")
+
+
+class SynopsisTest(unittest.TestCase):
+    def test_first_story_paragraphs_without_title(self):
+        s = synopsis(WOLF_LIKE)
+        self.assertTrue(s.startswith("三天前，狼群越過了門。"), s)
+        self.assertNotIn("Ep 04", s)
+
+    def test_cut_at_sentence_boundary(self):
+        text = "# EP01 t\n\n" + "甲乙丙丁戊。" * 60
+        s = synopsis(text, limit=50)
+        self.assertLessEqual(len(s), 50)
+        self.assertTrue(s.endswith("。"), s)
+
+    def test_headings_not_in_synopsis(self):
+        self.assertEqual(synopsis("# EP01 t\n\n## 1.1 開始\n\n故事。\n"), "故事。")
+
+    def test_empty(self):
+        self.assertEqual(synopsis(""), "")
 
 
 if __name__ == "__main__":

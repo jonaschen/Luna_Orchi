@@ -53,12 +53,13 @@ def _title_line(markdown: str) -> str:
     return title
 
 
-def clean_script_for_narration(markdown: str, skip_guide: bool = True, keep_recap: bool = True) -> str:
-    markdown = re.sub(r"<!--.*?-->", "", markdown.lstrip("﻿"), flags=re.S)
+def _blocks(markdown: str, skip_guide: bool = True, keep_recap: bool = True) -> list:
+    """(kind, line) pairs, kind in title/heading/text/blank."""
+    markdown = re.sub(r"<!--.*?-->", "", markdown.lstrip("\ufeff"), flags=re.S)
     out = []
     title = _title_line(markdown)
     if title:
-        out += [title, ""]
+        out += [("title", title), ("blank", "")]
     in_title_block = True  # headings/taglines/metadata at the top (and after any H1) are not read
     skip_level = None      # skipping a note/guide section until a heading of this level or higher
     skip_reason = None
@@ -88,7 +89,7 @@ def clean_script_for_narration(markdown: str, skip_guide: bool = True, keep_reca
                 continue
             heading = _NUMBERING_RE.sub("", _inline(text)).strip()
             if heading:
-                out += ["", heading, ""]
+                out += [("blank", ""), ("heading", heading), ("blank", "")]
                 body_started = True
             continue
         stripped = line.strip()
@@ -99,7 +100,7 @@ def clean_script_for_narration(markdown: str, skip_guide: bool = True, keep_reca
                 in_title_block = False
             continue
         if not stripped:
-            out.append("")
+            out.append(("blank", ""))
             continue
         if _RULE_RE.match(stripped) or stripped.startswith("|"):
             continue
@@ -107,7 +108,7 @@ def clean_script_for_narration(markdown: str, skip_guide: bool = True, keep_reca
             inner = stripped.lstrip(">").strip()
             if in_title_block or not inner or _META_QUOTE_RE.match(inner):
                 continue
-            out.append(_inline(inner))
+            out.append(("text", _inline(inner)))
             continue
         if in_title_block and _ITALIC_LINE_RE.match(stripped):
             continue
@@ -115,7 +116,33 @@ def clean_script_for_narration(markdown: str, skip_guide: bool = True, keep_reca
         stripped = re.sub(r"^(?:[-*+]\s+|\d+[.)]\s+)", "", stripped)
         text = _inline(stripped)
         if text:
-            out.append(text)
+            out.append(("text", text))
             body_started = True
-    text = re.sub(r"\n{3,}", "\n\n", "\n".join(out)).strip()
+    return out
+
+
+def clean_script_for_narration(markdown: str, skip_guide: bool = True, keep_recap: bool = True) -> str:
+    lines = [line for _, line in _blocks(markdown, skip_guide, keep_recap)]
+    text = re.sub(r"\n{3,}", "\n\n", "\n".join(lines)).strip()
     return text + "\n" if text else ""
+
+
+_SENTENCE_END = "。！？!?.」』”\""
+
+
+def synopsis(markdown: str, limit: int = 200) -> str:
+    """The opening story text (recap first, if any), cut at a sentence end within `limit` characters."""
+    parts, size = [], 0
+    for kind, line in _blocks(markdown):
+        if kind != "text":
+            continue
+        parts.append(line)
+        size += len(line)
+        if size >= limit:
+            break
+    text = " ".join(parts).strip()
+    if len(text) <= limit:
+        return text
+    head = text[:limit]
+    cut = max(head.rfind(ch) for ch in _SENTENCE_END)
+    return head[:cut + 1] if cut > 0 else head.rstrip() + "…"

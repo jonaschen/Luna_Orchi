@@ -18,7 +18,7 @@
   // ------------------------------------------------------------ scripts
   async function loadScripts() {
     const data = await api('GET', '/api/scripts');
-    Object.assign(W, { scripts: data.scripts, prompts: data.prompts, series: data.series });
+    Object.assign(W, { scripts: data.scripts, prompts: data.prompts, series: data.series, active: data.active });
     $('#scripts-dir').textContent = data.dir ? `— ${data.dir}${data.resolved ? '' : '（找不到此資料夾）'}` : '';
     renderScripts();
   }
@@ -27,7 +27,7 @@
     const pendingOnly = $('#scripts-pending').checked;
     const rows = W.scripts.filter((s) => !pendingOnly || !s.has_narration);
     $('#scripts-empty').style.display = W.scripts.length ? 'none' : 'block';
-    $('#scripts-table tbody').innerHTML = rows.map((s) => `<tr>
+    $('#scripts-table tbody').innerHTML = rows.map((s) => `<tr class="${s.rel === W.active ? 'active-ep' : ''}">
       <td class="ep">${esc(s.ep)}</td>
       <td><div class="name">${esc(s.title)}</div><div class="sub">${esc(s.rel)}</div></td>
       <td class="muted">${Math.round(s.size / 3).toLocaleString()}</td>
@@ -36,8 +36,16 @@
           <button class="ghost small" data-copy-clean="${esc(s.rel)}" title="去掉作者筆記、角色地理導覽、表格與 Markdown 符號，適合貼進 NotebookLM 或 TTS">複製朗讀版</button>
           <button class="ghost small" data-copy-script="${esc(s.rel)}">複製全文</button>
           <button class="icon" data-view="${esc(s.rel)}" title="預覽">👁</button></td>
-      <td><div class="prompt-btns">${W.prompts.map((p, i) => `<button class="ghost small" data-prompt="${i}" data-rel="${esc(s.rel)}">${esc(p.name)}</button>`).join('')}</div></td>
+      <td><div class="prompt-btns">${W.prompts.map((p, i) => `<button class="ghost small" data-prompt="${i}" data-rel="${esc(s.rel)}">${esc(p.name)}</button>`).join('')}
+          <button class="ghost small" data-theme="${esc(s.rel)}" title="帶入本集標題與開頭摘要，貼到 Gemini 產生主題曲">🎵 主題曲</button></div></td>
       <td><input type="checkbox" data-sent="${esc(s.rel)}" ${s.sent ? 'checked' : ''}></td></tr>`).join('');
+  }
+
+  // The episode copied last is "active": smart import falls back to it for unlabelled downloads.
+  function markActive(rel) {
+    W.active = rel;
+    $$('#scripts-table tbody tr').forEach((tr) => tr.classList.toggle('active-ep', !!tr.querySelector(`[data-rel="${CSS.escape(rel)}"]`)));
+    api('POST', '/api/script-active', { rel }).catch(() => {});
   }
 
   function initScripts() {
@@ -45,7 +53,10 @@
     const table = $('#scripts-table');
     table.addEventListener('click', guard(async (e) => {
       const btn = e.target.closest('button'); if (!btn) return;
-      if (btn.dataset.copyScript) { const d = await api('GET', '/api/script?rel=' + encodeURIComponent(btn.dataset.copyScript)); await copy(d.text, '全文'); }
+      const rel = btn.dataset.copyScript || btn.dataset.copyClean || btn.dataset.rel || btn.dataset.theme;
+      if (rel && !btn.dataset.view) markActive(rel);
+      if (btn.dataset.theme) { const d = await api('GET', '/api/theme-prompt?rel=' + encodeURIComponent(btn.dataset.theme)); await copy(d.text, '主題曲提示詞'); }
+      else if (btn.dataset.copyScript) { const d = await api('GET', '/api/script?rel=' + encodeURIComponent(btn.dataset.copyScript)); await copy(d.text, '全文'); }
       else if (btn.dataset.copyClean) { const d = await api('GET', '/api/script?rel=' + encodeURIComponent(btn.dataset.copyClean)); await copy(d.clean_text, '朗讀版'); }
       else if (btn.dataset.prompt) {
         const s = W.scripts.find((x) => x.rel === btn.dataset.rel); await copy(fill(W.prompts[+btn.dataset.prompt].text, s), '提示詞');
@@ -123,9 +134,11 @@
     document.addEventListener('settings-loaded', () => {
       $('#s-downloads_dir').value = App.settings.downloads_dir; $('#s-import_days').value = App.settings.import_days;
       renderPromptEditors(App.settings.notebooklm_prompts);
+      $('#s-theme_song_prompt').value = App.settings.theme_song_prompt || '';
     });
     App.settingsPatchers.push(() => ({ downloads_dir: $('#s-downloads_dir').value.trim(),
-      import_days: Number($('#s-import_days').value) || 7, notebooklm_prompts: readPrompts() }));
+      import_days: Number($('#s-import_days').value) || 7, notebooklm_prompts: readPrompts(),
+      theme_song_prompt: $('#s-theme_song_prompt').value }));
     $('#s-prompt-add').addEventListener('click', () => renderPromptEditors(readPrompts().concat([{ name: '新提示詞', text: '' }])));
     $('#s-prompts').addEventListener('click', (e) => {
       const btn = e.target.closest('[data-remove-prompt]'); if (!btn) return;

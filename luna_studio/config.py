@@ -29,6 +29,11 @@ DEFAULT_SETTINGS = {
          "text": "為《{title}》製作一張溫暖的童書插畫風格封面，呈現本集主要角色與場景，"
                  "畫面乾淨、適合 YouTube 縮圖。"},
     ],
+    "theme_song_prompt": (
+        "請為兒童睡前故事 {series} {ep}〈{title}〉創作一首約兩分鐘的主題曲，可同時當片頭與片尾。\n"
+        "本集內容：{synopsis}\n"
+        "風格：溫暖、輕柔的木吉他與鋼琴民謠，節奏緩慢、適合睡前；"
+        "歌詞使用繁體中文（台灣），副歌簡短好記，不提及真實人物或品牌。"),
     "youtube": {
         "privacy": "private",
         "category_id": "24",

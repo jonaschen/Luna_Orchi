@@ -98,3 +98,6 @@ table.board input[type=text] { width: 100%; min-width: 90px; }
 .howto { margin: .5rem 0 .5rem 1.2rem; line-height: 1.7; }
 #meta-modal label { margin-bottom: .6rem; }
 #meta-modal input::placeholder, #meta-modal textarea::placeholder { color: #6b7280; }
+
+#scripts-table tr.active-ep td { background: rgba(255, 196, 92, .12); }
+#s-theme_song_prompt { width: 100%; }

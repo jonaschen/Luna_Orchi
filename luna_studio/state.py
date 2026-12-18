@@ -34,7 +34,8 @@ class ProjectState:
 
     # ---- persistence ------------------------------------------------------
     def _empty(self):
-        return {"version": 1, "folder": {}, "rows": {}, "roles": {}, "scripts_sent": {}, "imported": []}
+        return {"version": 1, "folder": {}, "rows": {}, "roles": {}, "scripts_sent": {}, "imported": [],
+                "active_script": {}}
 
     def _file_mtime(self):
         try:
@@ -155,6 +156,11 @@ class ProjectState:
                 data["scripts_sent"][script_path] = True
             else:
                 data["scripts_sent"].pop(script_path, None)
+
+    def set_active_script(self, script_path: str, at: float):
+        """The episode the user is currently working on (last copied script/prompt)."""
+        with self._mutation() as data:
+            data["active_script"] = {"rel": script_path, "at": float(at)}
 
     def add_imported(self, fingerprint: str):
         with self._mutation() as data:

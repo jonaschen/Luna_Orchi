@@ -161,12 +161,25 @@ def _scripts(svc, req):
     directory = feature.directory(svc)
     return {"dir": svc.state().folder().get("scripts_dir", ""), "resolved": bool(directory),
             "scripts": svc.list_scripts(), "prompts": svc.settings.get()["notebooklm_prompts"],
-            "series": svc.state().folder().get("series_name", "")}
+            "series": svc.state().folder().get("series_name", ""),
+            "active": svc.active_script().get("rel", "")}
 
 
 @router.add("GET", "/api/script")
 def _script(svc, req):
     return svc.read_script(req.query.get("rel", ""))
+
+
+@router.add("GET", "/api/theme-prompt")
+def _theme_prompt(svc, req):
+    rel = req.query.get("rel", "")
+    return {"text": svc.theme_song_prompt(rel)}
+
+
+@router.add("POST", "/api/script-active")
+def _script_active(svc, req):
+    svc.mark_script_active(req.json().get("rel", ""))
+    return {"success": True}
 
 
 @router.add("POST", "/api/script-sent")
