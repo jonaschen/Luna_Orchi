@@ -72,7 +72,7 @@ Status legend: `[ ]` todo · `[~]` in progress · `[x]` done（附 commit）
       — BLOCKED until the PO picks the tool to trial and has an API key
 - [x] S9-4 (PO request) ChatGPT data export → Markdown per conversation, grouped by story line via a LOCAL keyword
       file (never in repo), attachments copied, index, idempotent re-runs that never overwrite user edits;
-      CLI `chatgpt-import` (COMMIT_S94)
+      CLI `chatgpt-import` (624e180)
 
 ## Sprint log
 (每個 sprint 結束時記錄：完成項目、測試數、遺留問題)
