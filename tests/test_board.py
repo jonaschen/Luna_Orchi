@@ -137,6 +137,28 @@ class BoardMatchingTest(unittest.TestCase):
     def test_no_scripts_no_pending(self):
         self.assertEqual(self.build(listing(audios=["EP01 x.m4a"]))["pending"], [])
 
+    def test_shared_assets_as_defaults_and_overrides(self):
+        shared = listing(images=["shared:封面.png"], audios=["shared:主題曲.mp3"], mtimes={"shared:主題曲.mp3": 500.0})
+        folder = {"default_image": "shared:封面.png", "default_outro": "shared:主題曲.mp3"}
+        b = build_board(listing(audios=["EP01 a.m4a", "EP02 b.m4a"]),
+                        {"folder": dict(FOLDER, **folder), "rows": {"EP02 b.m4a": {"intro": "shared:主題曲.mp3"}},
+                         "roles": {}}, music_exts=[".mp3"], shared=shared)
+        self.assertEqual([r["id"] for r in b["stories"]], ["EP01 a.m4a", "EP02 b.m4a"])  # shared audio is no row
+        self.assertEqual(b["music"], [])
+        r1, r2 = row_of(b, "EP01 a.m4a"), row_of(b, "EP02 b.m4a")
+        self.assertEqual((r1["image"], r1["image_source"]), ("shared:封面.png", "default"))
+        self.assertEqual((r1["outro"], r1["outro_source"]), ("shared:主題曲.mp3", "default"))
+        self.assertEqual((r2["intro"], r2["intro_source"]), ("shared:主題曲.mp3", "override"))
+        self.assertEqual(r2["warnings"], [])
+
+    def test_shared_asset_change_changes_render_signature(self):
+        folder = {"default_image": "shared:封面.png"}
+        sig = lambda t: row_of(build_board(listing(audios=["EP01 a.m4a"]), {"folder": dict(FOLDER, **folder)},
+                                           music_exts=[".mp3"],
+                                           shared=listing(images=["shared:封面.png"], mtimes={"shared:封面.png": t})),
+                               "EP01 a.m4a")["render_sig"]
+        self.assertNotEqual(sig(1.0), sig(2.0))
+
     def test_half_episode_is_its_own_row(self):
         b = self.build(listing(images=["EP02 a.png", "EP02.5 b.png"], audios=["EP02 主篇.m4a", "EP02.5 間章.m4a"]),
                        scripts=[("EP02", "/s/EP02_a.md"), ("EP02.5", "/s/EP02.5_b.md")])

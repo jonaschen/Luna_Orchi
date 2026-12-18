@@ -48,15 +48,18 @@ def _sort_key(row):
 
 
 def build_board(files, state: dict, music_exts: Iterable[str],
-                scripts: Sequence[Tuple[str, str]] = (), render_key: str = "") -> dict:
-    """render_key identifies the render/music settings; it is part of each row's render signature."""
+                scripts: Sequence[Tuple[str, str]] = (), render_key: str = "", shared=None) -> dict:
+    """render_key identifies the render/music settings; it is part of each row's render signature.
+    shared: MediaListing of shared_assets/ (names prefixed `shared:`), selectable but never rows or auto-matched."""
+    shared_images = list(shared.images) if shared else []
+    shared_audios = list(shared.audios) if shared else []
     folder = state.get("folder", {})
     rows_state = state.get("rows", {})
     roles = state.get("roles", {})
     music_exts = list(music_exts)
 
     images = [(f.name, parse_name(f.name).key) for f in files.images]
-    image_names = {n for n, _ in images}
+    image_names = {n for n, _ in images} | {f.name for f in shared_images}
     narration, music = [], []
     for f in files.audios:
         role = classify_audio(f.name, roles, music_exts)
@@ -65,8 +68,9 @@ def build_board(files, state: dict, music_exts: Iterable[str],
         elif role == "music":
             music.append(f)
     music_keyed = [(f.name, parse_name(f.name).key) for f in music]
-    audio_names = {f.name for f in files.audios}
-    mtimes = {f.name: f.mtime for f in list(files.images) + list(files.audios) + list(files.videos)}
+    audio_names = {f.name for f in files.audios} | {f.name for f in shared_audios}
+    mtimes = {f.name: f.mtime for f in list(files.images) + list(files.audios) + list(files.videos)
+              + shared_images + shared_audios}
     videos = {f.name for f in files.videos}
     script_keyed = [(path, EpisodeKey.from_id(key_id)) for key_id, path in scripts]
 

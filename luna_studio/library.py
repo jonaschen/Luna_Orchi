@@ -108,7 +108,7 @@ class LibraryMixin:
                 raise ValueError(f"下載資料夾中找不到：{name}")
             entry = available[name]
             target = unique_name(self.workspace.dir, importer.build_import_name(item.get("label", ""), item.get("title", ""), entry["ext"]))
-            dest = self.workspace.resolve(target)
+            dest = self.workspace.resolve_own(target)
             src = os.path.join(source_dir, name)
             if item.get("action") == "copy":
                 shutil.copy2(src, dest)

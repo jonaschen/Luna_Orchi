@@ -104,6 +104,19 @@ class ServerApiTest(ServerTestBase):
         status, _, _ = self.request("GET", "/files/%E5%9C%96.png")
         self.assertEqual(status, 404)
 
+    def test_shared_assets_served_but_not_deletable(self):
+        shared = os.path.join(self.root, "shared_assets")
+        os.makedirs(shared)
+        touch(os.path.join(shared, "片頭.mp3"), b"intro")
+        self.json("POST", "/api/workdir", {"path": "s1"})
+        status, body, _ = self.request("GET", "/files/shared%3A%E7%89%87%E9%A0%AD.mp3")
+        self.assertEqual((status, body), (200, b"intro"))
+        status, _, _ = self.request("GET", "/files/shared%3A..%2Fs1%2FEP01%20a.m4a")
+        self.assertIn(status, (400, 404))
+        status, _ = self.json("POST", "/api/delete", {"filename": "shared:片頭.mp3"})
+        self.assertNotEqual(status, 200)
+        self.assertTrue(os.path.exists(os.path.join(shared, "片頭.mp3")))
+
     def test_files_traversal_blocked(self):
         status, _, _ = self.request("GET", "/files/..%2F..%2Fetc%2Fpasswd")
         self.assertIn(status, (400, 404))

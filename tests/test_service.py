@@ -95,6 +95,25 @@ class ServiceRenderTest(ServiceTestBase):
         self.assertEqual(task["status"], "failed")
         self.assertIn("圖片", task["error"])
 
+    def test_render_with_shared_intro_and_cover(self):
+        shared = os.path.join(self.root, "shared_assets")
+        os.makedirs(shared)
+        make_image(os.path.join(shared, "共用封面.png"))
+        make_tone(os.path.join(shared, "片頭.mp3"), 1, 550, ("-c:a", "libmp3lame"))
+        self.svc.update_folder({"default_intro": "shared:片頭.mp3"})
+        self.svc.update_row("EP01 故事.m4a", {"image": "shared:共用封面.png"})
+        board = self.svc.board()
+        self.assertEqual([a["name"] for a in board["shared"]["audios"]], ["shared:片頭.mp3"])
+        self.assertTrue(board["shared"]["audios"][0]["duration"])
+        self.assertEqual([i["name"] for i in board["shared"]["images"]], ["shared:共用封面.png"])
+        self.assertNotIn("shared:片頭.mp3", [a["name"] for a in board["files"]["audios"]])
+        row = board["stories"][0]
+        self.assertEqual((row["intro"], row["image"]), ("shared:片頭.mp3", "shared:共用封面.png"))
+        self.svc.enqueue_render(["EP01 故事.m4a"])
+        self.assertTrue(self.svc.queue.wait_idle(120))
+        self.assertEqual(self.svc.queue.snapshot()[0]["status"], "done", self.svc.queue.snapshot())
+        self.assertEqual(self.svc.board()["stories"][0]["render_status"], "done")
+
     def test_manual_batch_render(self):
         ids = self.svc.enqueue_manual("EP01 cover.png", ["EP01 故事.m4a"], intro=None, outro="EP01 Theme.mp3")
         self.assertEqual(len(ids), 1)

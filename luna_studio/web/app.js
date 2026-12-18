@@ -52,6 +52,15 @@ async function loadWorkdirs() {
 }
 
 // ---------------------------------------------------------------- board
+// shared_assets/ files (S12-2) are named "shared:<file>"; usable as cover/intro/outro from every season.
+const SHARED = 'shared:';
+const pickLabel = (n) => (n.startsWith(SHARED) ? '🌐 共用：' + n.slice(SHARED.length) : n);
+// Files offered in pickers: the season's own files, then the shared ones (never in the Files lists).
+function pickable(b) {
+  const sh = b.shared || { images: [], audios: [] };
+  return { images: b.files.images.concat(sh.images), audios: b.files.audios.concat(sh.audios) };
+}
+
 function optionList(names, current, { auto, autoLabel, starred = [] } = {}) {
   const opts = [];
   if (auto) opts.push(`<option value="${AUTO}">${esc(autoLabel)}</option>`);
@@ -59,7 +68,7 @@ function optionList(names, current, { auto, autoLabel, starred = [] } = {}) {
   const seen = new Set();
   for (const n of starred.concat(names)) {
     if (seen.has(n)) continue; seen.add(n);
-    opts.push(`<option value="${esc(n)}">${starred.includes(n) ? '★ ' : ''}${esc(n)}</option>`);
+    opts.push(`<option value="${esc(n)}">${starred.includes(n) ? '★ ' : ''}${esc(pickLabel(n))}</option>`);
   }
   return opts.join('');
 }
@@ -67,7 +76,7 @@ function optionList(names, current, { auto, autoLabel, starred = [] } = {}) {
 function slotSelect(row, slot, names, starred) {
   const source = row[slot + '_source'];
   const isOverride = source === 'override' || source === 'missing';
-  const autoLabel = `自動：${row[slot] && !isOverride ? row[slot] : '（無）'}`;
+  const autoLabel = `自動：${row[slot] && !isOverride ? pickLabel(row[slot]) : '（無）'}`;
   const html = optionList(names, row[slot], { auto: true, autoLabel, starred });
   const value = isOverride ? (row[slot] || '') : AUTO;
   return `<select data-row="${esc(row.id)}" data-slot="${slot}" data-value="${esc(value)}">${html}</select>`;
@@ -151,11 +160,11 @@ function renderBoard() {
   const b = App.board; if (!b) return;
   const stories = visible(b.stories), music = visible(b.music);
   const pending = $('#show-pending').checked ? (b.pending || []) : [];  // always unfinished, so also in 只看未完成
-  const rows = stories.map((r) => ({ key: r.key, html: storyRow(r, b.files) }))
+  const rows = stories.map((r) => ({ key: r.key, html: storyRow(r, pickable(b)) }))
     .concat(pending.map((p) => ({ key: p.key, html: pendingRow(p) })));
   rows.sort(byKey);
   $('#story-table tbody').innerHTML = rows.map((r) => r.html).join('');
-  $('#music-table tbody').innerHTML = music.map((r) => musicRow(r, b.files)).join('');
+  $('#music-table tbody').innerHTML = music.map((r) => musicRow(r, pickable(b))).join('');
   $('#story-empty').style.display = rows.length ? 'none' : 'block';
   $('#music-empty').style.display = music.length ? 'none' : 'block';
   $('#story-count').textContent = `${b.stories.length} 集 · 已渲染 ${b.stories.filter((r) => r.render_status === 'done').length}`
@@ -167,7 +176,7 @@ function renderBoard() {
 }
 
 function renderFolder(b) {
-  const f = b.folder, images = b.files.images.map((x) => x.name), audios = b.files.audios.map((x) => x.name);
+  const f = b.folder, pick = pickable(b), images = pick.images.map((x) => x.name), audios = pick.audios.map((x) => x.name);
   $('#f-series_name').value = f.series_name || '';
   $('#f-scripts_dir').value = f.scripts_dir || '';
   $('#f-auto_music').value = f.auto_music || 'outro';
@@ -284,10 +293,11 @@ function renderFiles() {
   $('#videos-list').innerHTML = b.files.videos.map((f) => `<div class="file-item">
       <button class="icon" data-preview="${esc(f.name)}">🎬</button><span class="name">${esc(f.name)}</span><span class="muted">${fmtBytes(f.size)}</span>
       <a class="icon" href="${fileUrl(f.name)}" download title="下載">⬇</a><button class="icon" data-del="${esc(f.name)}" title="刪除">🗑</button></div>`).join('') || '<div class="empty">沒有影片</div>';
-  const images = b.files.images.map((f) => f.name), audios = b.files.audios.map((f) => f.name);
+  const pick = pickable(b), images = pick.images.map((f) => f.name), audios = b.files.audios.map((f) => f.name);
+  const pickAudios = pick.audios.map((f) => f.name);
   const keep = (sel, html) => { const v = sel.value; sel.innerHTML = html; if ([...sel.options].some((o) => o.value === v)) sel.value = v; };
-  keep($('#m-image'), images.map((n) => `<option value="${esc(n)}">${esc(n)}</option>`).join(''));
-  keep($('#m-intro'), optionList(audios)); keep($('#m-outro'), optionList(audios));
+  keep($('#m-image'), images.map((n) => `<option value="${esc(n)}">${esc(pickLabel(n))}</option>`).join(''));
+  keep($('#m-intro'), optionList(pickAudios)); keep($('#m-outro'), optionList(pickAudios));
   const checked = new Set($$('#m-audios input:checked').map((i) => i.value));
   $('#m-audios').innerHTML = audios.map((n) => `<label class="check"><input type="checkbox" value="${esc(n)}" ${checked.has(n) ? 'checked' : ''}> ${esc(n)}</label>`).join('');
 }

@@ -60,27 +60,35 @@ class StudioService(LibraryMixin, PublishingMixin, PipelineMixin):
         snapshot = self.state().snapshot()
         feature = self.extensions.get("scripts")
         entries = feature.entries(self) if feature else []
+        shared = self.workspace.list_shared()
         board = build_board(listing, snapshot, self.settings.get()["music_exts"],
-                            [(e.key.id, e.path) for e in entries], self.render_key())
+                            [(e.key.id, e.path) for e in entries], self.render_key(), shared)
         by_path = {e.path: e for e in entries}
         sent = snapshot.get("scripts_sent", {})
         for p in board["pending"]:  # script heading instead of the file-name title; scripts-tab state
             entry = by_path.get(p["script"])
             if entry:
                 p.update(title=entry.title, rel=entry.rel, sent=bool(sent.get(entry.rel)))
-        audios = []
-        for f in listing.audios:
-            info = self.probe.probe(os.path.join(self.workspace.dir, f.name))
-            audios.append({"name": f.name, "size": f.size, "duration": format_time(info.duration),
-                           "seconds": info.duration, "codec": info.codec or "unknown"})
         board["files"] = {
             "images": [{"name": f.name, "size": f.size} for f in listing.images],
-            "audios": audios,
+            "audios": self._audio_infos(listing.audios),
             "videos": [{"name": f.name, "size": f.size} for f in listing.videos],
         }
+        # shared_assets/: offered in the cover/intro/outro pickers of every season; kept apart from
+        # "files" so the Files tab never renames or deletes them from inside a season.
+        board["shared"] = {"images": [{"name": f.name, "size": f.size} for f in shared.images],
+                           "audios": self._audio_infos(shared.audios)}
         board["folder"] = self.state().folder()
         board["workdir"] = self.workspace.rel_dir
         return board
+
+    def _audio_infos(self, entries) -> list:
+        out = []
+        for f in entries:
+            info = self.probe.probe(self.workspace.resolve(f.name))
+            out.append({"name": f.name, "size": f.size, "duration": format_time(info.duration),
+                        "seconds": info.duration, "codec": info.codec or "unknown"})
+        return out
 
     def render_key(self) -> str:
         """Settings that change the rendered video; part of each row's render signature."""
@@ -89,7 +97,8 @@ class StudioService(LibraryMixin, PublishingMixin, PipelineMixin):
 
     def find_row(self, row_id: str) -> dict:
         board = build_board(self.workspace.list_media(), self.state().snapshot(),
-                            self.settings.get()["music_exts"], self.script_index(), self.render_key())
+                            self.settings.get()["music_exts"], self.script_index(), self.render_key(),
+                            self.workspace.list_shared())
         for row in board["stories"] + board["music"]:
             if row["id"] == row_id:
                 return row
@@ -145,7 +154,7 @@ class StudioService(LibraryMixin, PublishingMixin, PipelineMixin):
             main = self._segment(row_id)
             intro = self._segment(row["intro"]) if row.get("intro") else None
             outro = self._segment(row["outro"]) if row.get("outro") else None
-            output = self.workspace.resolve(row["output"])
+            output = self.workspace.resolve_own(row["output"])
             plan = plan_render(self.workspace.resolve(row["image"]), main, output,
                                self.settings.render_settings(), self.settings.music_settings(),
                                intro=intro, outro=outro)
@@ -178,7 +187,7 @@ class StudioService(LibraryMixin, PublishingMixin, PipelineMixin):
             def run(ctx, name=name):
                 if self.workspace.dir != directory:
                     raise RuntimeError("工作資料夾已切換，請重新排入")
-                output = self.workspace.resolve(os.path.splitext(name)[0] + ".mp4")
+                output = self.workspace.resolve_own(os.path.splitext(name)[0] + ".mp4")
                 plan = plan_render(self.workspace.resolve(image), self._segment(name), output, render, music,
                                    intro=self._segment(intro) if intro else None,
                                    outro=self._segment(outro) if outro else None)
@@ -189,7 +198,7 @@ class StudioService(LibraryMixin, PublishingMixin, PipelineMixin):
     # ---- files ------------------------------------------------------------
     def save_upload(self, filename: str, stream: BinaryIO, length: int) -> str:
         name = unique_name(self.workspace.dir, os.path.basename(filename))
-        path = self.workspace.resolve(name)
+        path = self.workspace.resolve_own(name)
         remaining = length
         tmp = path + ".uploading"
         with open(tmp, "wb") as f:
@@ -206,7 +215,7 @@ class StudioService(LibraryMixin, PublishingMixin, PipelineMixin):
         return name
 
     def delete_file(self, filename: str):
-        path = self.workspace.resolve(filename)
+        path = self.workspace.resolve_own(filename)
         if not os.path.isfile(path):
             raise ValueError("檔案不存在")
         os.remove(path)

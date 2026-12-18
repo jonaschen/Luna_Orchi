@@ -2,7 +2,7 @@ import os
 import tempfile
 import unittest
 
-from luna_studio.workspace import Workspace
+from luna_studio.workspace import SHARED_DIRNAME, Workspace
 from tests.media_fixtures import touch
 
 
@@ -76,6 +76,46 @@ class WorkspaceTest(unittest.TestCase):
         self.assertEqual([f.name for f in files.audios], ["EP01 a.m4a"])
         self.assertEqual([f.name for f in files.videos], ["b.mp4"])
         self.assertEqual(files.images, [])
+
+
+
+class SharedAssetsTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = os.path.realpath(self.tmp.name)
+        os.makedirs(os.path.join(self.root, "season1"))
+        os.makedirs(os.path.join(self.root, SHARED_DIRNAME))
+        touch(os.path.join(self.root, SHARED_DIRNAME, "Luna 主題曲.mp3"))
+        touch(os.path.join(self.root, SHARED_DIRNAME, "封面.png"))
+        touch(os.path.join(self.root, SHARED_DIRNAME, "notes.txt"))
+        self.ws = Workspace(self.root, "season1")
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_resolve_shared_from_any_season(self):
+        self.assertEqual(self.ws.resolve("shared:封面.png"), os.path.join(self.root, SHARED_DIRNAME, "封面.png"))
+        for bad in ["shared:../x.png", "shared:", "shared:a/b.png", "shared:.."]:
+            with self.assertRaises(ValueError, msg=bad):
+                self.ws.resolve(bad)
+
+    def test_resolve_own_refuses_shared(self):
+        with self.assertRaises(ValueError):
+            self.ws.resolve_own("shared:封面.png")
+        self.assertEqual(self.ws.resolve_own("a.png"), os.path.join(self.root, "season1", "a.png"))
+
+    def test_list_shared(self):
+        shared = self.ws.list_shared()
+        self.assertEqual([f.name for f in shared.audios], ["shared:Luna 主題曲.mp3"])
+        self.assertEqual([f.name for f in shared.images], ["shared:封面.png"])
+        self.assertEqual(self.ws.list_media().audios, [])  # never mixed into the season's own files
+
+    def test_shared_folder_is_not_a_season(self):
+        self.assertNotIn(SHARED_DIRNAME, self.ws.list_dirs())
+
+    def test_no_shared_folder(self):
+        os.rename(os.path.join(self.root, SHARED_DIRNAME), os.path.join(self.root, "x"))
+        self.assertEqual(self.ws.list_shared().images, [])
 
 
 if __name__ == "__main__":
