@@ -135,6 +135,11 @@ Status legend: `[ ]` todo · `[~]` in progress · `[x]` done（附 commit）
       token expiry (unverified-app caveats). Also corrected: API uploads from unaudited projects stay locked
       private (publishAt will not make them public) — checked against Google's docs (bef13d0)
 
+## Bugs (PO reports)
+- [x] B1 「1. 稿件」 could not switch series: the scripts list follows the 📂 work folder, but switching it only
+      reloaded the board. Now a `workdir-changed` event reloads tabs 1–2, and tab 1 has its own 「📂 系列」 picker
+      kept in step with the header one.
+
 ## Sprint log
 (每個 sprint 結束時記錄：完成項目、測試數、遺留問題)
 
@@ -172,3 +177,4 @@ Status legend: `[ ]` todo · `[~]` in progress · `[x]` done（附 commit）
 - 2026-12-18 (scheduled): Sprint 13 complete — {synopsis}/{cast}/{chapters}, batch schedule, daily upload quota
   guard (deferred_quota, exit 4), README for one Google Cloud project. All planned sprints are done; S9-3
   (Gemini TTS) stays blocked on the PO's choice of TTS tool and API key.
+- 2026-12-19: B1 — tab 1 switches series (picker + reload on work-folder change).

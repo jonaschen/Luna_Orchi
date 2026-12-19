@@ -42,12 +42,21 @@ function showTabFromHash() {
 }
 
 // ---------------------------------------------------------------- work folders
+const WORKDIR_PICKERS = '#workdir-select, #scripts-workdir';
+async function switchWorkdir(path) {
+  App.selected.clear(); App.selectedMusic.clear();
+  await api('POST', '/api/workdir', { path });
+  $$(WORKDIR_PICKERS).forEach((sel) => { sel.value = path; });
+  await loadBoard();
+  document.dispatchEvent(new CustomEvent('workdir-changed', { detail: path }));
+}
 async function loadWorkdirs() {
   const data = await api('GET', '/api/workdirs');
-  const sel = $('#workdir-select');
   const dirs = [''].concat(data.dirs);
   if (data.current && !dirs.includes(data.current)) dirs.push(data.current);
-  sel.innerHTML = dirs.map((d) => `<option value="${esc(d)}" ${d === data.current ? 'selected' : ''}>${esc(d || '（根目錄）')}</option>`).join('');
+  const html = dirs.map((d) => `<option value="${esc(d)}" ${d === data.current ? 'selected' : ''}>${esc(d || '（根目錄）')}</option>`).join('');
+  // The header picker and the scripts tab's picker (each work folder has its own scripts_dir) stay in step.
+  $$(WORKDIR_PICKERS).forEach((sel) => { sel.innerHTML = html; sel.value = data.current; });
   $('#dir-list').innerHTML = data.dirs.map((d) => `<option value="${esc(d)}">`).join('');
 }
 
@@ -250,10 +259,7 @@ function initBoard() {
     ['default_image', 'default_intro', 'default_outro'].forEach((k) => (patch[k] = $('#f-' + k).value || null));
     await api('POST', '/api/folder', { patch }); toast('系列設定已儲存'); await loadBoard();
   }));
-  $('#workdir-select').addEventListener('change', guard(async (e) => {
-    App.selected.clear(); App.selectedMusic.clear();
-    await api('POST', '/api/workdir', { path: e.target.value }); await loadBoard();
-  }));
+  $$(WORKDIR_PICKERS).forEach((sel) => sel.addEventListener('change', guard((e) => switchWorkdir(e.target.value))));
   $('#refresh-btn').addEventListener('click', guard(async () => { await loadWorkdirs(); await loadBoard(); }));
   $('#season-new').addEventListener('click', guard(async () => {
     const data = await api('GET', '/api/seasons');
@@ -266,6 +272,7 @@ function initBoard() {
     const r = await api('POST', '/api/season', { dir: $('#season-pick').value });
     App.selected.clear(); App.selectedMusic.clear();
     await loadWorkdirs(); await loadBoard();
+    document.dispatchEvent(new CustomEvent('workdir-changed', { detail: r.workdir }));
     toast(r.created ? `已建立 ${r.workdir}，故事稿在劇本分頁` : `已切換到既有的 ${r.workdir}`);
   }));
 }

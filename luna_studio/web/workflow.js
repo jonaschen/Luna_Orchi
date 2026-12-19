@@ -164,6 +164,11 @@
     };
     window.addEventListener('focus', rescanIfImportOpen);
     document.addEventListener('visibilitychange', rescanIfImportOpen);
+    // Each work folder has its own story-script folder: switching it switches the series shown here.
+    document.addEventListener('workdir-changed', () => {
+      if ($('#tab-scripts').classList.contains('active')) loadScripts().catch((err) => toast(err.message, true));
+      if ($('#tab-import').classList.contains('active')) loadDownloads().catch((err) => toast(err.message, true));
+    });
     document.addEventListener('tab-shown', (e) => {
       if (e.detail === 'scripts') loadScripts().catch((err) => toast(err.message, true));
       if (e.detail === 'import') loadDownloads().catch((err) => toast(err.message, true));

@@ -166,6 +166,26 @@ if __name__ == "__main__":
 
 
 class ServerScriptsImportTest(ServerTestBase):
+    def test_scripts_follow_the_work_folder(self):
+        """Switching the work folder switches the series of story scripts shown in tab 1."""
+        for season, story in (("s1", "a"), ("s2", "b")):
+            os.makedirs(os.path.join(self.root, season), exist_ok=True)
+            os.makedirs(os.path.join(self.root, "stories_" + story))
+            with open(os.path.join(self.root, "stories_" + story, f"EP01_{story}.md"), "w", encoding="utf-8") as f:
+                f.write(f"# 系列{story}\n內容")
+            self.json("POST", "/api/workdir", {"path": season})
+            self.json("POST", "/api/folder", {"patch": {"scripts_dir": "stories_" + story}})
+        self.json("POST", "/api/workdir", {"path": "s1"})
+        self.assertEqual(self.json("GET", "/api/scripts")[1]["scripts"][0]["title"], "系列a")
+        self.json("POST", "/api/workdir", {"path": "s2"})
+        self.assertEqual(self.json("GET", "/api/scripts")[1]["scripts"][0]["title"], "系列b")
+
+    def test_scripts_tab_has_its_own_folder_switch(self):
+        status, html, _ = self.request("GET", "/")
+        self.assertIn(b'id="scripts-workdir"', html)
+        status, js, _ = self.request("GET", "/static/workflow.js")
+        self.assertIn(b"workdir-changed", js)
+
     def test_scripts_and_import_endpoints(self):
         stories = os.path.join(self.root, "stories")
         os.makedirs(stories)

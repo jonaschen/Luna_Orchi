@@ -130,6 +130,8 @@
       <div class="toolbar">
         <div class="card-title">📝 故事稿 <span class="muted" id="scripts-dir"></span></div>
         <div class="toolbar-actions">
+          <label class="check" title="每個系列資料夾有自己的故事稿資料夾；切換這裡等於切換右上角 📂">📂 系列
+            <select id="scripts-workdir"></select></label>
           <label class="check"><input type="checkbox" id="scripts-pending" checked> 只看尚未有音檔</label>
           <a class="ghost small btn-link" href="https://notebooklm.google.com/" target="_blank" rel="noopener">開啟 NotebookLM ↗</a>
         </div>
@@ -139,7 +141,7 @@
         <thead><tr><th>集數</th><th>標題</th><th>字數</th><th>狀態</th><th>稿件</th><th>提示詞</th><th>已送出</th></tr></thead>
         <tbody></tbody>
       </table>
-      <div class="empty" id="scripts-empty">尚未設定故事稿資料夾：到「3. 集數看板」→「此資料夾的系列設定」填入。</div>
+      <div class="empty" id="scripts-empty">這個系列資料夾還沒有故事稿：用上方「📂 系列」切換到其他系列，或到「3. 集數看板」→「此資料夾的系列設定」填入故事稿資料夾。</div>
     </div>
     <div class="modal" id="script-modal"><div class="modal-body">
       <button class="modal-close" data-close>×</button>
