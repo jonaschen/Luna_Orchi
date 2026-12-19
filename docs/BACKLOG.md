@@ -138,7 +138,7 @@ Status legend: `[ ]` todo · `[~]` in progress · `[x]` done（附 commit）
 ## Bugs (PO reports)
 - [x] B1 「1. 稿件」 could not switch series: the scripts list follows the 📂 work folder, but switching it only
       reloaded the board. Now a `workdir-changed` event reloads tabs 1–2, and tab 1 has its own 「📂 系列」 picker
-      kept in step with the header one.
+      kept in step with the header one (bf86016)
 
 ## Sprint log
 (每個 sprint 結束時記錄：完成項目、測試數、遺留問題)
