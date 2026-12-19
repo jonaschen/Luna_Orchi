@@ -180,6 +180,15 @@ class ServerScriptsImportTest(ServerTestBase):
         self.json("POST", "/api/workdir", {"path": "s2"})
         self.assertEqual(self.json("GET", "/api/scripts")[1]["scripts"][0]["title"], "系列b")
 
+    def test_script_dirs_endpoint(self):
+        os.makedirs(os.path.join(self.root, "stories"))
+        touch(os.path.join(self.root, "stories", "EP01_x.md"))
+        status, data = self.json("GET", "/api/script-dirs")
+        self.assertEqual(status, 200)
+        self.assertEqual(data["dirs"], [{"dir": "stories", "episodes": 1}])
+        status, html, _ = self.request("GET", "/")
+        self.assertIn(b'id="script-dir-dialog"', html)
+
     def test_scripts_tab_has_its_own_folder_switch(self):
         status, html, _ = self.request("GET", "/")
         self.assertIn(b'id="scripts-workdir"', html)

@@ -98,6 +98,29 @@ def scan_scripts(directory: str, max_depth: int = 2) -> List[ScriptEntry]:
     return entries
 
 
+# Root-level folders that only hold copies of the story DB.
+_SKIP_TOP = ("backup", "temp")
+
+
+def find_script_dirs(root: str, max_depth: int = 4) -> List[dict]:
+    """Folders under root (relative, "/"-separated) that directly hold episode scripts, with their count.
+
+    Skips hidden and archive folders, and root-level backup/temp copies. Used to pick a series' scripts_dir.
+    """
+    found = []
+    for current, dirs, files in os.walk(root):
+        rel = os.path.relpath(current, root)
+        depth = 0 if rel == "." else rel.count(os.sep) + 1
+        dirs[:] = sorted(d for d in dirs if not _archived(d) and not (depth == 0 and d.lower() in _SKIP_TOP)) \
+            if depth < max_depth else []
+        count = sum(1 for name in files
+                    if os.path.splitext(name)[1].lower() in SCRIPT_EXTS and parse_name(name).key is not None)
+        if count and rel != ".":
+            found.append({"dir": rel.replace(os.sep, "/"), "episodes": count})
+    found.sort(key=lambda d: d["dir"])
+    return found
+
+
 class ScriptsFeature:
     """Plugged into StudioService.extensions['scripts']; resolves the folder's scripts_dir safely."""
 

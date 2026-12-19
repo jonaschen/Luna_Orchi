@@ -37,6 +37,20 @@
   </form>
 </dialog>
 
+<dialog id="script-dir-dialog">
+  <form method="dialog" class="season-form">
+    <div class="card-title">📁 選擇這個系列的故事稿資料夾</div>
+    <p class="muted small">列出根目錄底下所有放有分集稿（檔名含 EP01 這類集數的 .md／.txt）的資料夾，略過封存、舊版與 backup。
+      選好後立即儲存到目前的系列資料夾 <b id="script-dir-workdir"></b>。</p>
+    <input id="script-dir-filter" placeholder="篩選，例：狼群線、Part_2">
+    <select id="script-dir-pick" size="14"></select>
+    <div class="toolbar-actions">
+      <button value="cancel" class="ghost">取消</button>
+      <button value="ok" class="primary">使用這個資料夾</button>
+    </div>
+  </form>
+</dialog>
+
 <dialog id="schedule-dialog">
   <form method="dialog" class="season-form">
     <div class="card-title">📅 排程公開勾選的集數</div>
@@ -63,7 +77,9 @@
       <summary class="card-title">📁 此資料夾的系列設定 <span class="muted" id="folder-summary"></span></summary>
       <div class="grid-2">
         <label>系列名稱<input id="f-series_name" placeholder="例：露娜與八茶"></label>
-        <label>故事稿資料夾（相對於根目錄）<input id="f-scripts_dir" list="dir-list" placeholder="例：North_of_Echoes_EP01-24_Complete/分集正文"></label>
+        <label>故事稿資料夾（相對於根目錄）
+          <span class="input-row"><input id="f-scripts_dir" placeholder="例：North_of_Echoes_EP01-24_Complete/分集正文">
+          <button type="button" class="ghost small pick-script-dir">📁 選擇…</button></span></label>
         <label>預設圖片<select id="f-default_image"></select></label>
         <p class="muted small" style="grid-column: 1 / -1">🌐 根目錄的 <code>shared_assets/</code> 資料夾裡的圖片與音樂，每一季都能選來當封面、片頭或片尾（不會被當成旁白，也不會被刪除）。</p>
         <label>同集音樂自動用於
@@ -81,7 +97,6 @@
         <label>標題範本（空白＝用全域設定）<input id="f-title_template" placeholder="{ep} {title}"></label>
         <label>說明範本（空白＝用全域設定）<textarea id="f-description_template" rows="2"></textarea></label>
       </div>
-      <datalist id="dir-list"></datalist>
       <button class="primary small" id="folder-save">儲存系列設定</button>
     </details>
 
@@ -132,6 +147,7 @@
         <div class="toolbar-actions">
           <label class="check" title="每個系列資料夾有自己的故事稿資料夾；切換這裡等於切換右上角 📂">📂 系列
             <select id="scripts-workdir"></select></label>
+          <button class="ghost small pick-script-dir" title="選擇這個系列資料夾要用的故事稿資料夾">📁 故事稿資料夾…</button>
           <label class="check"><input type="checkbox" id="scripts-pending" checked> 只看尚未有音檔</label>
           <a class="ghost small btn-link" href="https://notebooklm.google.com/" target="_blank" rel="noopener">開啟 NotebookLM ↗</a>
         </div>
@@ -141,7 +157,7 @@
         <thead><tr><th>集數</th><th>標題</th><th>字數</th><th>狀態</th><th>稿件</th><th>提示詞</th><th>已送出</th></tr></thead>
         <tbody></tbody>
       </table>
-      <div class="empty" id="scripts-empty">這個系列資料夾還沒有故事稿：用上方「📂 系列」切換到其他系列，或到「3. 集數看板」→「此資料夾的系列設定」填入故事稿資料夾。</div>
+      <div class="empty" id="scripts-empty">這個系列資料夾還沒有故事稿：用上方「📂 系列」切換到其他系列，或按「📁 故事稿資料夾…」選一個。</div>
     </div>
     <div class="modal" id="script-modal"><div class="modal-body">
       <button class="modal-close" data-close>×</button>

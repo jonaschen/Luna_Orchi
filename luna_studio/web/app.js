@@ -57,7 +57,39 @@ async function loadWorkdirs() {
   const html = dirs.map((d) => `<option value="${esc(d)}" ${d === data.current ? 'selected' : ''}>${esc(d || '（根目錄）')}</option>`).join('');
   // The header picker and the scripts tab's picker (each work folder has its own scripts_dir) stay in step.
   $$(WORKDIR_PICKERS).forEach((sel) => { sel.innerHTML = html; sel.value = data.current; });
-  $('#dir-list').innerHTML = data.dirs.map((d) => `<option value="${esc(d)}">`).join('');
+}
+
+// ---------------------------------------------------------------- story-script folder picker
+// Each work folder points at its own scripts_dir; the picker lists folders holding episode scripts.
+let scriptDirs = [];
+function renderScriptDirs() {
+  const q = $('#script-dir-filter').value.trim().toLowerCase();
+  const current = (App.board && App.board.folder.scripts_dir) || '';
+  const rows = scriptDirs.filter((d) => !q || d.dir.toLowerCase().includes(q));
+  $('#script-dir-pick').innerHTML = rows.map((d) =>
+    `<option value="${esc(d.dir)}" ${d.dir === current ? 'selected' : ''}>${esc(d.dir)}　— ${d.episodes} 集</option>`).join('');
+}
+async function openScriptDirPicker() {
+  scriptDirs = (await api('GET', '/api/script-dirs')).dirs;
+  if (!scriptDirs.length) { toast('根目錄底下找不到含分集稿的資料夾', true); return; }
+  $('#script-dir-workdir').textContent = $('#workdir-select').value || '（根目錄）';
+  $('#script-dir-filter').value = '';
+  renderScriptDirs();
+  $('#script-dir-dialog').showModal();
+}
+function initScriptDirPicker() {
+  $$('.pick-script-dir').forEach((b) => b.addEventListener('click', guard(openScriptDirPicker)));
+  $('#script-dir-filter').addEventListener('input', renderScriptDirs);
+  $('#script-dir-pick').addEventListener('dblclick', () => $('#script-dir-dialog').close('ok'));
+  $('#script-dir-dialog').addEventListener('close', guard(async () => {
+    const dir = $('#script-dir-pick').value;
+    if ($('#script-dir-dialog').returnValue !== 'ok' || !dir) return;
+    await api('POST', '/api/folder', { patch: { scripts_dir: dir } });
+    $('#f-scripts_dir').value = dir;
+    await loadBoard();
+    document.dispatchEvent(new CustomEvent('scripts-dir-changed', { detail: dir }));
+    toast(`故事稿資料夾已設為 ${dir}`);
+  }));
 }
 
 // ---------------------------------------------------------------- board
@@ -421,7 +453,7 @@ function initSettings() {
 // ---------------------------------------------------------------- boot
 window.LunaStudio = { api, $, $$, esc, toast, guard, fileUrl, loadBoard, pollJobs, App };
 document.addEventListener('DOMContentLoaded', guard(async () => {
-  initTabs(); initBoard(); initFiles(); initJobs(); initSettings(); initModal();
+  initTabs(); initBoard(); initFiles(); initJobs(); initSettings(); initModal(); initScriptDirPicker();
   await loadWorkdirs(); await loadSettings(); await loadBoard(); pollJobs(); showTabFromHash();
   window.addEventListener('hashchange', showTabFromHash);
 }));

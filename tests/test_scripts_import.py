@@ -4,7 +4,7 @@ import time
 import unittest
 
 from luna_studio.importer import build_import_name, scan_downloads
-from luna_studio.scripts import parse_cast, parse_script_meta, scan_scripts
+from luna_studio.scripts import find_script_dirs, parse_cast, parse_script_meta, scan_scripts
 from tests.media_fixtures import touch
 
 
@@ -99,6 +99,29 @@ class ScanScriptsTest(unittest.TestCase):
                 os.makedirs(os.path.join(d, archive))
                 touch(os.path.join(d, archive, "Ep01_a_v1.md"))
             self.assertEqual([e.rel for e in scan_scripts(d)], ["Ep01_a.md"])
+
+
+def put(root, rel):
+    os.makedirs(os.path.dirname(os.path.join(root, rel)), exist_ok=True)
+    touch(os.path.join(root, rel))
+
+
+class FindScriptDirsTest(unittest.TestCase):
+    def test_lists_folders_holding_episode_scripts(self):
+        with tempfile.TemporaryDirectory() as root:
+            for rel in ("DB/Line/Part_1/EP01_a.md", "DB/Line/Part_1/EP02_b.md", "Series/分集正文/EP01.md",
+                        "DB/Line/_Archive_old/EP01.md", "DB/Line/Part_1/舊版_x/EP01.md", ".hidden/EP01.md",
+                        "backup/copy/EP01.md", "Notes/readme.md", "Media/EP01 a.m4a"):
+                put(root, rel)
+            found = find_script_dirs(root)
+            self.assertEqual(found, [{"dir": "DB/Line/Part_1", "episodes": 2},
+                                     {"dir": "Series/分集正文", "episodes": 1}])
+
+    def test_depth_limit(self):
+        with tempfile.TemporaryDirectory() as root:
+            put(root, "a/b/c/EP01.md")
+            self.assertEqual(find_script_dirs(root, max_depth=2), [])
+            self.assertEqual(find_script_dirs(root, max_depth=3)[0]["dir"], "a/b/c")
 
 
 class ImportNameTest(unittest.TestCase):

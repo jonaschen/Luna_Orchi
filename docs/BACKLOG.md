@@ -139,6 +139,9 @@ Status legend: `[ ]` todo · `[~]` in progress · `[x]` done（附 commit）
 - [x] B1 「1. 稿件」 could not switch series: the scripts list follows the 📂 work folder, but switching it only
       reloaded the board. Now a `workdir-changed` event reloads tabs 1–2, and tab 1 has its own 「📂 系列」 picker
       kept in step with the header one (bf86016)
+- [x] B2 scripts_dir could not be browsed (the input's suggestions were media folders). `find_script_dirs` lists
+      folders that directly hold episode scripts (skips archive/舊版/hidden, root backup/temp), `/api/script-dirs`,
+      「📁 故事稿資料夾…」 dialog with filter in tab 1 and in the folder settings; picking saves at once.
 
 ## Sprint log
 (每個 sprint 結束時記錄：完成項目、測試數、遺留問題)
@@ -178,3 +181,4 @@ Status legend: `[ ]` todo · `[~]` in progress · `[x]` done（附 commit）
   guard (deferred_quota, exit 4), README for one Google Cloud project. All planned sprints are done; S9-3
   (Gemini TTS) stays blocked on the PO's choice of TTS tool and API key.
 - 2026-12-19: B1 — tab 1 switches series (picker + reload on work-folder change).
+- 2026-12-19: B2 — story-script folder picker (no more typing paths).

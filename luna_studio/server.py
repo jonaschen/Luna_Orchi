@@ -6,6 +6,7 @@ import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Callable, Dict, Tuple
 
+from .scripts import find_script_dirs
 from .service import StudioService
 
 WEB_DIR = os.path.join(os.path.dirname(__file__), "web")
@@ -153,6 +154,11 @@ def _upload(svc, req):
 def _delete(svc, req):
     svc.delete_file(req.json().get("filename", ""))
     return {"success": True}
+
+
+@router.add("GET", "/api/script-dirs")
+def _script_dirs(svc, req):
+    return {"dirs": find_script_dirs(svc.workspace.root)}
 
 
 @router.add("GET", "/api/scripts")
