@@ -11,6 +11,10 @@ Status legend: `[ ]` todo · `[~]` in progress · `[x]` done（附 commit）
 - Repo 只放工具程式碼；故事稿／媒體／OAuth 金鑰一律排除（.gitignore 白名單）。
 - 之後會有 story-bible skill 驅動此工具做每日故事集；音檔產生方式會更換 → 工具需有 CLI 與可插拔的 narration provider。
 - NotebookLM：半自動 — 工具挑稿、複製提示詞；下載後從 ~/Downloads 匯入並依 EP 編號歸檔。
+- **2026-12-20 更新：YouTube API 自動上傳暫緩（ON HOLD）**，改走「一鍵上架小幫手（半自動）」。依據是 Story Studio
+  （從本 repo fork 出去）第一支試作影片的檢討：未通過 Google 稽核的專案透過 API 上傳會被鎖成私人（`publishAt` 也不會公開）、
+  有配額與風控限制，營利／AI 聲明／片尾畫面本來就要進 YouTube Studio 設定。現有 YouTube 程式碼保留，但不再投入開發。
+  另外，Luna 時期的 YouTube 模組其實只跑過 fake backend，從沒真的上傳過。
 
 ## Sprint 1 — Foundation (TDD core, keep old features working)
 - [x] S1-1 `luna_studio/` package skeleton, `podcast_ui.py` stays the launcher; unittest runner (`python3 -m unittest`) (e315889)
@@ -142,6 +146,23 @@ Status legend: `[ ]` todo · `[~]` in progress · `[x]` done（附 commit）
 - [x] B2 scripts_dir could not be browsed (the input's suggestions were media folders). `find_script_dirs` lists
       folders that directly hold episode scripts (skips archive/舊版/hidden, root backup/temp), `/api/script-dirs`,
       「📁 故事稿資料夾…」 dialog with filter in tab 1 and in the folder settings; picking saves at once (e01e90c)
+- [x] B3 HTTP/1.1 keep-alive: unread POST bodies leaked into the next request (`{}GET` → `501 Unsupported method`).
+      The server now drains unread bodies; regression test (bc7ab3f, same fix as Story Studio ab0026c)
+- [x] B4 Linking YouTube always shows the Google account/channel picker (`prompt="select_account consent"`), so a
+      Brand channel can be chosen (9ab5149, same fix as Story Studio 03220ad)
+
+## 從 Story Studio 移植的改進（待 PO 確認後再做）
+> 2026-12-20 Story Studio 盤點時發現 Luna 也有相同的結構性問題（見 Stories/docs/HANDOFF_2026-12-20.md）。
+- [ ] L1 一鍵上架小幫手（= Story Studio P1）：Metadata 視窗把算好的標題、說明（含 `{chapters}`）、標籤直接顯示成值
+      （現在放在灰色 placeholder 裡不好複製）並附「📋 複製」按鈕；定位 MP4 與 1280×720 `.jpg` 縮圖、開啟 YouTube Studio、
+      手動填入／清除已上架的 YouTube 網址。
+- [ ] L2 HTTP 錯誤可觀測性（= Story Studio P2）：`server.py` 的 `log_message` 現在整個 `pass`，改成只靜音 2xx/3xx，
+      `>= 400` 與例外印出方法、路徑、狀態碼到 stderr。
+
+## 暫緩（On Hold — 未經 PO 指示不啟動）
+- [ ] L3 YouTube API 自動上傳、品牌頻道 OAuth 與頻道防呆 — BLOCKED（PO 決議暫緩，2026-12-20）。若重啟需先處理：
+      主看板顯示連結頻道與上傳前確認；Luna（`~/.config/luna_studio/quota.json`）與 Story Studio 的配額各自計數，
+      共用同一個 GCP 專案時同一天兩邊都上傳會撞到約 6 支／天的上限。
 
 ## Sprint log
 (每個 sprint 結束時記錄：完成項目、測試數、遺留問題)
@@ -182,3 +203,5 @@ Status legend: `[ ]` todo · `[~]` in progress · `[x]` done（附 commit）
   (Gemini TTS) stays blocked on the PO's choice of TTS tool and API key.
 - 2026-12-19: B1 — tab 1 switches series (picker + reload on work-folder change).
 - 2026-12-19: B2 — story-script folder picker (no more typing paths).
+- 2026-12-20: B3 keep-alive POST fix, B4 account picker (found while Story Studio did its first real YouTube
+  link). PO put YouTube API auto-upload on hold; L1/L2 ported from Story Studio as candidates. 358 tests green.
