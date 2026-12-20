@@ -245,3 +245,24 @@ class ServerYouTubeTest(ServerTestBase):
         status, data = self.json("POST", "/api/publish", {"ids": ["EP01 a.m4a"]})
         self.assertEqual(status, 400)
         self.assertIn("已上傳過", data["error"])
+
+
+class KeepAliveBodyTest(ServerTestBase):
+    """A POST route that ignores its JSON body must not leave the body on a keep-alive connection
+    (the browser's next request was parsed as '{}GET ...' → 501 "Unsupported method ('{}GET')")."""
+
+    def test_unread_post_body_does_not_corrupt_next_request(self):
+        import http.client
+        conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=10)
+        try:
+            conn.request("POST", "/api/youtube/disconnect", body=b"{}",
+                         headers={"X-Luna-Studio": "1", "Content-Type": "application/json"})
+            first = conn.getresponse()
+            first.read()
+            self.assertEqual(first.status, 200)
+            conn.request("GET", "/api/youtube/status")
+            second = conn.getresponse()
+            second.read()
+            self.assertEqual(second.status, 200)
+        finally:
+            conn.close()

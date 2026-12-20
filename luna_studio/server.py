@@ -26,6 +26,7 @@ class Request:
         self.query = query
         self.headers = handler.headers
         self._body = None
+        self._stream_used = False
 
     @property
     def length(self) -> int:
@@ -33,7 +34,16 @@ class Request:
 
     @property
     def stream(self):
+        self._stream_used = True
         return self.handler.rfile
+
+    def finish(self):
+        """Never leave request bytes on a keep-alive connection: they would be read as the start of the
+        next request (the browser then got 501 "Unsupported method ('{}GET')")."""
+        if self._stream_used:
+            self.handler.close_connection = True  # a raw-stream route may not have read everything
+        elif self._body is None and self.length:
+            self.handler.rfile.read(self.length)
 
     def json(self) -> dict:
         if self._body is None:
@@ -339,7 +349,10 @@ class Handler(BaseHTTPRequestHandler):
             if route is None:
                 return self.send_json({"error": "Not Found"}, 404)
             query = {k: v[0] for k, v in urllib.parse.parse_qs(url.query).items()}
-            return self.send_json(route(self.service, Request(self, path, query)))
+            req = Request(self, path, query)
+            result = route(self.service, req)
+            req.finish()
+            return self.send_json(result)
         except HttpError as e:
             self.send_json({"error": str(e)}, e.status)
         except (ValueError, FileNotFoundError) as e:
