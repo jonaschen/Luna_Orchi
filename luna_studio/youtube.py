@@ -106,7 +106,10 @@ class YouTubeAuth:
             flow = InstalledAppFlow.from_client_secrets_file(self.client_secret_path, SCOPES)
             creds = flow.run_local_server(port=0, open_browser=True, timeout_seconds=600,
                                           authorization_prompt_message=_CaptureUrl(self._flow_state),
-                                          success_message="授權完成，可以關閉此視窗回到 Luna Studio。")
+                                          success_message="授權完成，可以關閉此視窗回到 Luna Studio。",
+                                          # Always show the account + brand-channel picker; otherwise Google
+                                          # silently reuses the account's default channel.
+                                          prompt="select_account consent")
             _write_private(self.token_path, creds.to_json().encode("utf-8"))
             self._channel = None
             with self._lock:
