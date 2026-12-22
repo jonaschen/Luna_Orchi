@@ -3,219 +3,181 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="studio-header" content="X-Luna-Studio">
 <title>Luna Studio</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23b3a8f5'/%3E%3Ctext x='16' y='23' font-family='sans-serif' font-size='20' font-weight='700' text-anchor='middle' fill='%231b1440'%3EL%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="/static/brand.css">
 <link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
-<header class="header">
-  <div class="logo-area"><span class="logo-icon">🎙️</span><span class="logo-title">Luna Studio</span></div>
-  <nav class="tabs" id="tabs">
-    <button data-tab="scripts">📝 1. 稿件 → NotebookLM</button>
-    <button data-tab="import">📥 2. 匯入下載</button>
-    <button data-tab="board" class="active">🎬 3. 集數看板</button>
-    <button data-tab="files">🗂️ 檔案與手動轉檔</button>
-    <button data-tab="settings">⚙️ 設定</button>
-  </nav>
-  <div class="workdir">
-    <label for="workdir-select">📂</label>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+<symbol id="i-script" viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h5"/></symbol>
+<symbol id="i-inbox" viewBox="0 0 24 24"><path d="M12 3v11M7.5 9.5 12 14l4.5-4.5M4 15v5h16v-5"/></symbol>
+<symbol id="i-board" viewBox="0 0 24 24"><path d="M3 5h18v14H3zM3 10h18M9 10v9"/></symbol>
+<symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 6h6l2 2h10v11H3z"/></symbol>
+<symbol id="i-settings" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></symbol>
+<symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-.7 4.5M20 4v7h-7"/></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+<symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4.5v15l12-7.5z"/></symbol>
+<symbol id="i-film" viewBox="0 0 24 24"><path d="M3 5h18v14H3zM8 5v14M16 5v14M3 12h18"/></symbol>
+<symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20l1-4.5L16.5 4 20 7.5 8.5 19zM14 6.5 17.5 10"/></symbol>
+<symbol id="i-more" viewBox="0 0 24 24" stroke-width="3.5"><path d="M5 12h.01M12 12h.01M19 12h.01"/></symbol>
+<symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/></symbol>
+<symbol id="i-hide" viewBox="0 0 24 24"><path d="M4 4l16 16M9.5 5.9A9 9 0 0 1 12 5.5c6 0 9.5 6.5 9.5 6.5a16 16 0 0 1-3 3.7M6.2 7.7A15 15 0 0 0 2.5 12S6 18.5 12 18.5a9 9 0 0 0 4-1"/></symbol>
+<symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></symbol>
+<symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+<symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 15V4M7.5 8.5 12 4l4.5 4.5M4 15v5h16v-5"/></symbol>
+<symbol id="i-image" viewBox="0 0 24 24"><path d="M3 5h18v14H3zM3 16l5-5 4 4 3-3 6 5"/></symbol>
+<symbol id="i-calendar" viewBox="0 0 24 24"><path d="M4 6h16v14H4zM4 11h16M8 3v5M16 3v5"/></symbol>
+<symbol id="i-mark" viewBox="0 0 24 24"><path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5z"/></symbol>
+</svg>
+
+<aside class="side">
+  <div class="brand"><svg class="ic" aria-hidden="true"><use href="#i-mark"/></svg><span>Luna Studio</span></div>
+  <div class="series">
+    <label for="workdir-select">目前系列</label>
     <select id="workdir-select"></select>
-    <button class="ghost" id="refresh-btn" title="重新整理">⟳</button>
-    <button class="ghost" id="season-new" title="從故事資料庫的一部建立新的季資料夾">＋ 新季</button>
+    <div class="row">
+      <button class="small" id="season-new" title="從故事資料庫的一部建立新的季資料夾"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg>新增一季</button>
+      <button class="icon" id="refresh-btn" title="重新讀取資料夾" aria-label="重新讀取資料夾"><svg class="ic" aria-hidden="true"><use href="#i-refresh"/></svg></button>
+    </div>
   </div>
-</header>
+  <nav class="tabs" id="tabs" aria-label="主選單">
+    <button data-tab="scripts"><svg class="ic" aria-hidden="true"><use href="#i-script"/></svg>1. 準備稿件<span class="count" id="nav-scripts" title="還沒送出的稿件"></span></button>
+    <button data-tab="import"><svg class="ic" aria-hidden="true"><use href="#i-inbox"/></svg>2. 匯入下載</button>
+    <button data-tab="board" class="active"><svg class="ic" aria-hidden="true"><use href="#i-board"/></svg>3. 集數看板<span class="count" id="nav-board" title="待渲染的集數"></span></button>
+    <hr>
+    <button data-tab="files"><svg class="ic" aria-hidden="true"><use href="#i-folder"/></svg>檔案</button>
+    <button data-tab="settings"><svg class="ic" aria-hidden="true"><use href="#i-settings"/></svg>設定</button>
+  </nav>
+  <section class="jobs" id="jobs-panel" aria-label="工作佇列">
+    <header><h2>工作佇列</h2><button class="icon" id="jobs-more" aria-label="佇列操作" title="佇列操作"><svg class="ic" aria-hidden="true"><use href="#i-more"/></svg></button></header>
+    <div id="jobs-list"><div class="empty">沒有工作</div></div>
+  </section>
+</aside>
 
-<dialog id="season-dialog">
-  <form method="dialog" class="season-form">
-    <div class="card-title">從故事資料庫建立新一季</div>
-    <p class="muted small">會在「媒體_Media」底下建立這一季的資料夾（影片與音檔不會放進同步到 Drive 的故事資料庫），
-      並把故事稿資料夾指向資料庫裡的那一部。已經存在的季資料夾只會切換過去，不會覆蓋設定。</p>
-    <select id="season-pick" size="10"></select>
-    <div class="toolbar-actions">
-      <button value="cancel" class="ghost">取消</button>
-      <button value="ok" class="primary" id="season-create">建立並切換</button>
-    </div>
-  </form>
-</dialog>
-
-<dialog id="script-dir-dialog">
-  <form method="dialog" class="season-form">
-    <div class="card-title">📁 選擇這個系列的故事稿資料夾</div>
-    <p class="muted small">列出根目錄底下所有放有分集稿（檔名含 EP01 這類集數的 .md／.txt）的資料夾，略過封存、舊版與 backup。
-      選好後立即儲存到目前的系列資料夾 <b id="script-dir-workdir"></b>。</p>
-    <input id="script-dir-filter" placeholder="篩選，例：狼群線、Part_2">
-    <select id="script-dir-pick" size="14"></select>
-    <div class="toolbar-actions">
-      <button value="cancel" class="ghost">取消</button>
-      <button value="ok" class="primary">使用這個資料夾</button>
-    </div>
-  </form>
-</dialog>
-
-<dialog id="schedule-dialog">
-  <form method="dialog" class="season-form">
-    <div class="card-title">📅 排程公開勾選的集數</div>
-    <p class="muted small">依集數順序，第一集在開始時間公開，之後每隔 N 天一集。影片會先以「私人」上傳，到時間由 YouTube 自動公開。
-      已上傳過的集數不會變更（請到 YouTube 後台調整）。</p>
-    <div class="grid-2">
-      <label>第一集公開時間<input type="datetime-local" id="schedule-start" required></label>
-      <label>每隔幾天<input type="number" id="schedule-every" min="1" max="60" value="1"></label>
-    </div>
-    <div class="muted small" id="schedule-preview"></div>
-    <div class="toolbar-actions">
-      <button value="clear" class="ghost" title="移除勾選集數的排程時間">清除排程</button>
-      <button value="cancel" class="ghost">取消</button>
-      <button value="ok" class="primary">套用排程</button>
-    </div>
-  </form>
-</dialog>
-
-<div class="layout">
 <main>
   <!-- ============ BOARD ============ -->
   <section class="tab-panel active" id="tab-board">
-    <details class="card" id="folder-card">
-      <summary class="card-title">📁 此資料夾的系列設定 <span class="muted" id="folder-summary"></span></summary>
-      <div class="grid-2">
-        <label>系列名稱<input id="f-series_name" placeholder="例：露娜與八茶"></label>
-        <label>故事稿資料夾（相對於根目錄）
-          <span class="input-row"><input id="f-scripts_dir" placeholder="例：North_of_Echoes_EP01-24_Complete/分集正文">
-          <button type="button" class="ghost small pick-script-dir">📁 選擇…</button></span></label>
-        <label>預設圖片<select id="f-default_image"></select></label>
-        <p class="muted small" style="grid-column: 1 / -1">🌐 根目錄的 <code>shared_assets/</code> 資料夾裡的圖片與音樂，每一季都能選來當封面、片頭或片尾（不會被當成旁白，也不會被刪除）。</p>
-        <label>同集音樂自動用於
-          <select id="f-auto_music">
-            <option value="outro">片尾</option><option value="intro">片頭</option>
-            <option value="both">片頭＋片尾</option><option value="none">不自動使用</option>
-          </select></label>
-        <label>預設片頭音樂<select id="f-default_intro"></select></label>
-        <label>預設片尾音樂<select id="f-default_outro"></select></label>
-      </div>
-      <div class="grid-2">
-        <label>YouTube 播放清單<select id="f-playlist_id"><option value="">（不加入）</option></select></label>
-        <label>旁白產生方式<select id="f-narration_provider"></select></label>
-        <label>此系列額外標籤（逗號分隔）<input id="f-tags" placeholder="虎鯨, 海洋"></label>
-        <label>標題範本（空白＝用全域設定）<input id="f-title_template" placeholder="{ep} {title}"></label>
-        <label>說明範本（空白＝用全域設定）<textarea id="f-description_template" rows="2"></textarea></label>
-      </div>
-      <button class="primary small" id="folder-save">儲存系列設定</button>
-    </details>
-
-    <div class="card">
-      <div class="toolbar">
-        <div class="card-title">📖 故事集數 <span class="muted" id="story-count"></span>
-          <span class="muted small" id="quota-line"></span></div>
-        <div class="toolbar-actions">
-          <label class="check"><input type="checkbox" id="show-hidden"> 顯示隱藏</label>
-          <label class="check"><input type="checkbox" id="only-todo"> 只看未完成</label>
-          <label class="check" title="故事稿資料夾裡還沒有旁白音檔的集數，看整季進度"><input type="checkbox" id="show-pending" checked> 顯示待旁白</label>
-          <label class="check" title="已上傳過的集數也重新上傳"><input type="checkbox" id="force-upload"> 強制重傳</label>
-          <button class="ghost" id="render-selected">▶ 渲染選取</button>
-          <button class="ghost" id="schedule-selected" title="替勾選的集數依集數順序設定排程公開時間">📅 排程選取</button>
-          <button class="ghost" id="upload-selected">⬆ 上傳選取</button>
-          <button class="primary" id="publish-selected">▶⬆ 渲染並上傳</button>
+    <div class="page-head">
+      <div><h1 id="board-title">集數看板</h1><p id="folder-summary"></p></div>
+      <div class="row"><span class="muted small" id="quota-line"></span>
+        <button id="folder-open"><svg class="ic" aria-hidden="true"><use href="#i-settings"/></svg>系列設定</button></div>
+    </div>
+    <div class="card table">
+      <header>
+        <div class="chips" id="stage-filter" role="group" aria-label="依進度篩選"></div>
+        <div class="row">
+          <label class="check"><input type="checkbox" id="show-hidden"> 顯示隱藏的集數</label>
+          <button class="small" id="select-todo" title="勾選所有待渲染且已有圖片的集數">選取待渲染</button>
         </div>
-      </div>
+      </header>
       <table class="board" id="story-table">
         <thead><tr>
-          <th><input type="checkbox" id="select-all-stories"></th><th>集數</th><th>旁白音檔</th>
-          <th>圖片</th><th>片頭</th><th>片尾</th><th>狀態</th><th></th>
+          <th class="c-check"><input type="checkbox" id="select-all-stories" aria-label="全選故事集數"></th><th class="c-ep">集數</th><th>旁白</th>
+          <th class="c-pick">圖片</th><th class="c-pick">片頭</th><th class="c-pick">片尾</th><th class="c-status">狀態</th><th class="c-act"><span class="sr">操作</span></th>
         </tr></thead>
         <tbody></tbody>
       </table>
-      <div class="empty" id="story-empty">此資料夾沒有旁白音檔（.m4a/.wav）。可到「檔案」分頁上傳，或切換資料夾。</div>
+      <div class="empty" id="story-empty"></div>
+      <div class="bulk" id="story-bulk" hidden>
+        <strong id="story-selected"></strong>
+        <button id="clear-stories">取消選取</button>
+        <button id="yt-more">YouTube…</button>
+        <button class="primary" id="render-selected"><svg class="ic" aria-hidden="true"><use href="#i-play"/></svg>渲染</button>
+      </div>
     </div>
 
-    <div class="card">
-      <div class="toolbar">
-        <div class="card-title">🎵 主題曲（單獨音樂影片）<span class="muted" id="music-count"></span></div>
-        <div class="toolbar-actions"><button class="ghost" id="render-music-selected">▶ 渲染選取</button>
-          <button class="primary" id="publish-music-selected">▶⬆ 渲染並上傳</button></div>
-      </div>
+    <div class="card table">
+      <header><h2>主題曲影片 <span class="muted" id="music-count"></span></h2></header>
       <table class="board" id="music-table">
-        <thead><tr><th><input type="checkbox" id="select-all-music"></th><th>集數</th><th>音樂</th><th>圖片</th><th>狀態</th><th></th></tr></thead>
+        <thead><tr><th class="c-check"><input type="checkbox" id="select-all-music" aria-label="全選主題曲"></th><th class="c-ep">集數</th><th>音樂</th><th class="c-pick">圖片</th><th class="c-status">狀態</th><th class="c-act"><span class="sr">操作</span></th></tr></thead>
         <tbody></tbody>
       </table>
-      <div class="empty" id="music-empty">沒有音樂檔（預設 .mp3 視為主題曲，可在「檔案」分頁調整角色）。</div>
+      <div class="empty" id="music-empty">沒有音樂檔。.mp3 會自動視為主題曲，也可以在「檔案」調整用途。</div>
+      <div class="bulk" id="music-bulk" hidden>
+        <strong id="music-selected"></strong>
+        <button id="clear-music">取消選取</button>
+        <button id="publish-music-selected">渲染並上傳 YouTube</button>
+        <button class="primary" id="render-music-selected"><svg class="ic" aria-hidden="true"><use href="#i-play"/></svg>渲染</button>
+      </div>
     </div>
   </section>
 
   <!-- ============ SCRIPTS / NOTEBOOKLM ============ -->
   <section class="tab-panel" id="tab-scripts">
-    <div class="card">
-      <div class="toolbar">
-        <div class="card-title">📝 故事稿 <span class="muted" id="scripts-dir"></span></div>
-        <div class="toolbar-actions">
-          <label class="check" title="每個系列資料夾有自己的故事稿資料夾；切換這裡等於切換右上角 📂">📂 系列
-            <select id="scripts-workdir"></select></label>
-          <button class="ghost small pick-script-dir" title="選擇這個系列資料夾要用的故事稿資料夾">📁 故事稿資料夾…</button>
-          <label class="check"><input type="checkbox" id="scripts-pending" checked> 只看尚未有音檔</label>
-          <a class="ghost small btn-link" href="https://notebooklm.google.com/" target="_blank" rel="noopener">開啟 NotebookLM ↗</a>
+    <div class="page-head">
+      <div><h1>準備稿件</h1><p>在 NotebookLM 新增來源並貼上稿件，再把提示詞貼到「自訂」。產生語音與圖表後下載，接著到「2. 匯入下載」。</p></div>
+      <a class="btn" href="https://notebooklm.google.com/" target="_blank" rel="noopener">開啟 NotebookLM ↗</a>
+    </div>
+    <div class="card table">
+      <header>
+        <div class="row">
+          <select id="scripts-workdir" aria-label="系列" title="切換這裡等於切換左上角的目前系列"></select>
+          <button class="pick-script-dir" title="選擇這個系列要用的故事稿資料夾"><svg class="ic" aria-hidden="true"><use href="#i-folder"/></svg>故事稿資料夾…</button>
+          <span class="muted small" id="scripts-dir"></span>
         </div>
-      </div>
-      <p class="muted small">流程：下載 .md（或複製全文）→ 在 NotebookLM 新增來源 → 複製下方提示詞貼到「自訂」→ 產生語音摘要與資訊圖表 → 下載後到「2. 匯入下載」。</p>
+        <label class="check"><input type="checkbox" id="scripts-pending" checked> 只看還沒有音檔的</label>
+      </header>
       <table class="board" id="scripts-table">
-        <thead><tr><th>集數</th><th>標題</th><th>字數</th><th>狀態</th><th>稿件</th><th>提示詞</th><th>已送出</th></tr></thead>
+        <thead><tr><th class="c-ep">集數</th><th>標題</th><th>狀態</th><th>① 複製稿件</th><th>② 複製提示詞</th><th>③ 已送出</th></tr></thead>
         <tbody></tbody>
       </table>
-      <div class="empty" id="scripts-empty">這個系列資料夾還沒有故事稿：用上方「📂 系列」切換到其他系列，或按「📁 故事稿資料夾…」選一個。</div>
+      <div class="empty" id="scripts-empty"></div>
     </div>
-    <div class="modal" id="script-modal"><div class="modal-body">
-      <button class="modal-close" data-close>×</button>
-      <div class="card-title" id="script-modal-title"></div>
-      <pre id="script-modal-text" class="script-text"></pre>
-    </div></div>
   </section>
 
   <!-- ============ IMPORT ============ -->
   <section class="tab-panel" id="tab-import">
-    <div class="card">
-      <div class="toolbar">
-        <div class="card-title">📥 從下載資料夾匯入 <span class="muted" id="import-dir"></span></div>
-        <div class="toolbar-actions">
-          <button class="ghost" id="import-scan">⟳ 重新掃描</button>
-          <button class="primary" id="import-go">匯入勾選檔案到目前資料夾</button>
-        </div>
-      </div>
-      <p class="muted small">NotebookLM 語音（.m4a）＝旁白、Gemini 音樂（.mp3）＝主題曲、圖片＝封面。填入集數（例：EP05 或 Part2 EP05）與標題後，會改名為「集數 標題.副檔名」並自動在看板上配對。</p>
+    <div class="page-head">
+      <div><h1>匯入下載</h1><p>填好集數（例：EP05 或 Part2 EP05）與標題，檔案會改名為「集數 標題」並在看板上自動配對。<span id="import-dir"></span></p></div>
+      <div class="row"><button id="import-scan"><svg class="ic" aria-hidden="true"><use href="#i-refresh"/></svg>重新掃描</button><button class="primary" id="import-go">匯入</button></div>
+    </div>
+    <div class="card table">
       <datalist id="ep-labels"></datalist>
       <table class="board" id="import-table">
-        <thead><tr><th><input type="checkbox" id="import-all"></th><th>預覽</th><th>下載檔名</th><th>類型</th><th>集數</th><th>標題</th><th>方式</th></tr></thead>
+        <thead><tr><th class="c-check"><input type="checkbox" id="import-all" aria-label="全選檔案"></th><th>下載的檔案</th><th style="width:110px">類型</th><th style="width:170px">集數</th><th style="width:26%">標題</th><th style="width:100px">方式</th></tr></thead>
         <tbody></tbody>
       </table>
-      <div class="empty" id="import-empty">最近沒有新的音檔或圖片。</div>
+      <div class="empty" id="import-empty">最近沒有新的音檔或圖片。從 NotebookLM 或 Gemini 下載後，回到這個視窗會自動重新掃描。</div>
     </div>
   </section>
 
   <!-- ============ FILES ============ -->
   <section class="tab-panel" id="tab-files">
+    <div class="page-head"><div><h1>檔案</h1><p>目前系列資料夾裡的圖片、音檔與輸出影片。</p></div></div>
     <div class="card">
-      <div class="card-title">📤 上傳到目前資料夾</div>
-      <div class="drop-zone" id="drop-zone">拖曳音檔、圖片到這裡，或點擊選擇<input type="file" id="file-input" multiple hidden></div>
-      <div id="upload-list"></div>
+      <button class="drop-zone" id="drop-zone">拖曳音檔、圖片到這裡，或點一下選擇檔案</button>
+      <input type="file" id="file-input" multiple hidden>
+      <div id="upload-list" aria-live="polite"></div>
     </div>
     <div class="grid-2">
-      <div class="card"><div class="card-title">🖼️ 圖片</div><div id="images-list" class="file-list"></div></div>
-      <div class="card"><div class="card-title">🎧 音檔 <span class="muted">（角色：旁白／主題曲／忽略）</span></div><div id="audios-list" class="file-list"></div></div>
+      <div class="card"><h2>圖片</h2><div id="images-list" class="file-list"></div></div>
+      <div class="card"><h2>音檔</h2><div id="audios-list" class="file-list"></div></div>
     </div>
-    <div class="card">
-      <div class="card-title">🛠️ 手動轉檔（一張圖配多個音檔，舊版模式）</div>
-      <div class="grid-2">
+    <div class="card"><h2>輸出影片</h2><div id="videos-list" class="file-list"></div></div>
+    <details class="card">
+      <summary><h2>手動轉檔</h2> <span class="muted small">一張圖配多個音檔</span></summary>
+      <div class="grid-3">
         <label>背景圖片<select id="m-image"></select></label>
-        <div class="grid-2">
-          <label>片頭<select id="m-intro"></select></label>
-          <label>片尾<select id="m-outro"></select></label>
-        </div>
+        <label>片頭<select id="m-intro"></select></label>
+        <label>片尾<select id="m-outro"></select></label>
       </div>
       <div id="m-audios" class="checklist"></div>
-      <button class="primary" id="manual-start">▶ 開始轉檔</button>
-    </div>
-    <div class="card"><div class="card-title">🎬 輸出影片</div><div id="videos-list" class="file-list"></div></div>
+      <button class="primary" id="manual-start">開始轉檔</button>
+    </details>
   </section>
 
   <!-- ============ SETTINGS ============ -->
   <section class="tab-panel" id="tab-settings">
-    <div class="card">
-      <div class="card-title">🎞️ 影片輸出</div>
+    <div class="page-head"><div><h1>設定</h1><p>套用到所有系列。單一系列的設定在「集數看板」的「系列設定」。</p></div></div>
+    <div class="settings">
+      <nav id="settings-nav" aria-label="設定分類">
+        <button data-goto="set-render">影片輸出</button><button data-goto="set-music">主題曲混音</button>
+        <button data-goto="set-import">匯入與提示詞</button><button data-goto="set-yt">YouTube 帳號</button><button data-goto="set-ytd">YouTube 預設值</button>
+      </nav>
+      <div>
+      <div class="card" id="set-render"><h2>影片輸出</h2>
       <div class="grid-3">
         <label>解析度<select id="s-render-resolution">
           <option value="1920x1080">1080p (1920x1080)</option><option value="1280x720">720p (1280x720)</option>
@@ -230,9 +192,8 @@
         <label class="check" title="EBU R128 單次音量標準化（I=-16 LUFS、TP=-1.5 dB、LRA=11），各集與主題曲音量一致；開啟後無法直接複製 AAC 音訊，渲染稍慢">
           <input type="checkbox" id="s-render-loudnorm"> 音量標準化（-16 LUFS，適合 YouTube／Podcast）</label>
       </div>
-    </div>
-    <div class="card">
-      <div class="card-title">🎵 主題曲混音</div>
+      </div>
+      <div class="card" id="set-music"><h2>主題曲混音</h2>
       <div class="grid-3">
         <label>片頭模式<select id="s-music-intro_mode"><option value="clip">擷取前段＋淡出</option><option value="full">整首</option></select></label>
         <label>片頭擷取秒數<input type="number" step="1" id="s-music-intro_seconds"></label>
@@ -242,26 +203,24 @@
         <label>音樂音量（dB，負數較小聲）<input type="number" step="1" id="s-music-volume_db"></label>
       </div>
       <label>視為「主題曲」的副檔名（逗號分隔）<input id="s-music_exts"></label>
-    </div>
-    <div class="card">
-      <div class="card-title">📥 匯入與 NotebookLM</div>
+      </div>
+      <div class="card" id="set-import"><h2>匯入與 NotebookLM</h2>
       <div class="grid-2">
         <label>下載資料夾<input id="s-downloads_dir"></label>
         <label>只列出幾天內的檔案<input type="number" min="1" id="s-import_days"></label>
       </div>
-      <div class="card-title small">NotebookLM 提示詞範本（可用 {title} {ep} {series}）</div>
+      <h3>NotebookLM 提示詞範本（可用 {title} {ep} {series}）</h3>
       <div id="s-prompts"></div>
-      <button class="ghost small" id="s-prompt-add">＋ 新增提示詞</button>
-      <div class="card-title small">Gemini 主題曲提示詞（可用 {series} {ep} {title} {synopsis}＝本集開頭摘要）</div>
+      <button class="small" id="s-prompt-add">＋ 新增提示詞</button>
+      <h3>Gemini 主題曲提示詞（可用 {series} {ep} {title} {synopsis}＝本集開頭摘要）</h3>
       <textarea id="s-theme_song_prompt" rows="5"></textarea>
-    </div>
-    <div class="card" id="yt-card">
-      <div class="card-title">▶️ YouTube 帳號</div>
+      </div>
+      <div class="card" id="set-yt"><h2>YouTube 帳號</h2>
       <div id="yt-status" class="muted">讀取中…</div>
-      <div class="yt-actions">
-        <label class="ghost small btn-link file-btn">① 選擇 client_secret.json<input type="file" id="yt-secret" accept=".json,application/json" hidden></label>
-        <button class="primary small" id="yt-connect">② 連結 YouTube 帳號</button>
-        <button class="danger small" id="yt-disconnect">中斷連結</button>
+      <div class="row">
+        <label class="btn small">選擇 client_secret.json<input type="file" id="yt-secret" accept=".json,application/json" hidden></label>
+        <button class="primary small" id="yt-connect">連結 YouTube 帳號</button>
+        <button class="small danger" id="yt-disconnect">中斷連結</button>
       </div>
       <details class="muted small"><summary>如何取得 client_secret.json（一次性設定）</summary>
         <ol class="howto">
@@ -272,9 +231,8 @@
         </ol>
         <p>注意：未通過 Google 稽核的 API 專案，上傳的影片會被 YouTube 鎖定為「私人」，需到 YouTube Studio 手動改公開；每日配額約可上傳 6 支影片。測試中的授權約 7 天會過期，屆時重新連結即可。</p>
       </details>
-    </div>
-    <div class="card">
-      <div class="card-title">📋 YouTube 預設值</div>
+      </div>
+      <div class="card" id="set-ytd"><h2>YouTube 預設值</h2>
       <div class="grid-3">
         <label>預設隱私<select id="y-privacy"><option value="private">私人</option><option value="unlisted">不公開</option><option value="public">公開</option></select></label>
         <label>類別<select id="y-category_id"><option value="24">娛樂</option><option value="27">教育</option><option value="22">人物與網誌</option><option value="10">音樂</option><option value="1">電影與動畫</option></select></label>
@@ -282,7 +240,7 @@
       </div>
       <label class="check"><input type="checkbox" id="y-made_for_kids"> 設定為「為兒童打造」（COPPA：若影片主要觀眾是兒童，依法必須勾選；勾選後留言與部分功能會關閉）</label>
       <label class="check"><input type="checkbox" id="y-notify_subscribers"> 上傳時通知訂閱者</label>
-      <div class="grid-2" style="margin-top:.8rem">
+      <div class="grid-2">
         <label>故事標題範本<input id="y-title_template"></label>
         <label>預設標籤（逗號分隔）<input id="y-tags"></label>
         <label title="YouTube API 每個專案每天約可上傳 6 支；超過的會先渲染、延到太平洋時間午夜配額重置後自動上傳">每日上傳上限（0＝不限制）<input type="number" min="0" max="50" id="y-daily_upload_limit"></label>
@@ -291,28 +249,97 @@
       </div>
       <p class="muted small">可用變數：{series} 系列名、{ep} 集數、{ep_num}、{title} 檔名標題、{script_title} 稿件集名、{script_subtitle} 稿件英文副標、{filename}、
         {synopsis} 本集開頭摘要、{cast} 登場角色（取自稿件的角色段落）、{chapters} YouTube 章節（片頭／故事／片尾的實際時間，需有片頭與片尾且各段 ≥10 秒）</p>
+      </div>
+        <div class="savebar" id="savebar"><span id="save-state" role="status">沒有未儲存的變更</span><button class="primary" id="settings-save">儲存設定</button></div>
+      </div>
     </div>
-    <button class="primary" id="settings-save">儲存設定</button>
   </section>
 </main>
 
-<aside class="jobs card" id="jobs-panel">
-  <div class="toolbar"><div class="card-title">⏳ 工作佇列</div>
-    <div><button class="ghost small" id="jobs-clear">清除完成</button><button class="danger small" id="jobs-cancel">全部取消</button></div></div>
-  <div id="jobs-list"><div class="empty">沒有工作</div></div>
-  <audio id="player" controls></audio>
-  <div class="muted small" id="player-name"></div>
-</aside>
+<div class="player" id="player-bar" hidden><span id="player-name"></span><audio id="player" controls></audio>
+  <button class="icon" id="player-close" aria-label="關閉播放器"><svg class="ic" aria-hidden="true"><use href="#i-close"/></svg></button></div>
+
+<!-- ============ MENUS ============ -->
+<div class="menu" id="row-menu" popover></div>
+<div class="menu" id="jobs-menu" popover>
+  <button id="jobs-clear">清除已完成的工作</button><button class="danger" id="jobs-cancel">取消全部工作</button>
+</div>
+<div class="menu" id="yt-menu" popover>
+  <button id="schedule-selected"><svg class="ic" aria-hidden="true"><use href="#i-calendar"/></svg>排程公開…</button>
+  <button id="upload-selected"><svg class="ic" aria-hidden="true"><use href="#i-upload"/></svg>上傳</button>
+  <button id="publish-selected"><svg class="ic" aria-hidden="true"><use href="#i-film"/></svg>渲染並上傳</button>
+  <label class="check"><input type="checkbox" id="force-upload"> 已上傳過的也重新上傳</label>
 </div>
 
-<div class="modal" id="video-modal"><div class="modal-body">
-  <button class="modal-close" id="modal-close">×</button>
-  <video id="preview-video" controls></video><div id="modal-title"></div>
-</div></div>
-<div class="modal" id="meta-modal"><div class="modal-body">
-  <button class="modal-close" data-close>×</button>
-  <div class="card-title">✎ YouTube 資訊 <span class="muted" id="meta-row"></span></div>
-  <p class="muted small">留白＝使用範本自動產生（灰字為目前範本結果）。</p>
+<!-- ============ DIALOGS ============ -->
+<dialog class="big" id="folder-dialog" aria-label="系列設定"><div class="dlg">
+  <header><h2>系列設定</h2><button type="button" class="icon" data-close aria-label="關閉"><svg class="ic" aria-hidden="true"><use href="#i-close"/></svg></button></header>
+  <div class="grid-2">
+        <label>系列名稱<input id="f-series_name" placeholder="例：露娜與八茶"></label>
+        <label>故事稿資料夾（相對於根目錄）
+          <span class="input-row"><input id="f-scripts_dir" placeholder="例：North_of_Echoes_EP01-24_Complete/分集正文">
+          <button type="button" class="small pick-script-dir">選擇…</button></span></label>
+        <label>預設圖片<select id="f-default_image"></select></label>
+        <p class="muted small wide">根目錄的 <code>shared_assets/</code> 資料夾裡的圖片與音樂，每一季都能選來當封面、片頭或片尾（不會被當成旁白，也不會被刪除）。</p>
+        <label>同集音樂自動用於
+          <select id="f-auto_music">
+            <option value="outro">片尾</option><option value="intro">片頭</option>
+            <option value="both">片頭＋片尾</option><option value="none">不自動使用</option>
+          </select></label>
+        <label>預設片頭音樂<select id="f-default_intro"></select></label>
+        <label>預設片尾音樂<select id="f-default_outro"></select></label>
+      
+        <label>YouTube 播放清單<select id="f-playlist_id"><option value="">（不加入）</option></select></label>
+        <label>旁白產生方式<select id="f-narration_provider"></select></label>
+        <label>此系列額外標籤（逗號分隔）<input id="f-tags" placeholder="虎鯨, 海洋"></label>
+        <label>標題範本（空白＝用全域設定）<input id="f-title_template" placeholder="{ep} {title}"></label>
+        <label>說明範本（空白＝用全域設定）<textarea id="f-description_template" rows="2"></textarea></label>
+  </div>
+  <footer><button type="button" data-close>取消</button><button class="primary" id="folder-save">儲存系列設定</button></footer>
+</div></dialog>
+
+<dialog id="season-dialog" aria-label="新增一季"><form method="dialog" class="dlg">
+  <header><h2>從故事資料庫新增一季</h2><button type="button" class="icon" data-close aria-label="關閉"><svg class="ic" aria-hidden="true"><use href="#i-close"/></svg></button></header>
+    <p class="muted small">會在「媒體_Media」底下建立這一季的資料夾（影片與音檔不會放進同步到 Drive 的故事資料庫），
+      並把故事稿資料夾指向資料庫裡的那一部。已經存在的季資料夾只會切換過去，不會覆蓋設定。</p>
+    <select id="season-pick" aria-label="故事" size="10"></select>
+  <footer><button type="button" data-close>取消</button><button value="ok" class="primary" id="season-create">建立並切換</button></footer>
+</form></dialog>
+
+<dialog id="script-dir-dialog" aria-label="選擇故事稿資料夾"><form method="dialog" class="dlg">
+  <header><h2>選擇故事稿資料夾</h2><button type="button" class="icon" data-close aria-label="關閉"><svg class="ic" aria-hidden="true"><use href="#i-close"/></svg></button></header>
+    <p class="muted small">列出根目錄底下所有放有分集稿（檔名含 EP01 這類集數的 .md／.txt）的資料夾，略過封存、舊版與 backup。
+      選好後立即儲存到目前的系列資料夾 <b id="script-dir-workdir"></b>。</p>
+    <input id="script-dir-filter" aria-label="篩選資料夾" placeholder="篩選，例：狼群線、Part_2">
+    <select id="script-dir-pick" aria-label="故事稿資料夾" size="14"></select>
+  <footer><button type="button" data-close>取消</button><button value="ok" class="primary">使用這個資料夾</button></footer>
+</form></dialog>
+
+<dialog id="schedule-dialog" aria-label="排程公開"><form method="dialog" class="dlg">
+  <header><h2>排程公開勾選的集數</h2><button type="button" class="icon" data-close aria-label="關閉"><svg class="ic" aria-hidden="true"><use href="#i-close"/></svg></button></header>
+    <p class="muted small">依集數順序，第一集在開始時間公開，之後每隔 N 天一集。影片會先以「私人」上傳，到時間由 YouTube 自動公開。
+      已上傳過的集數不會變更（請到 YouTube 後台調整）。</p>
+    <div class="grid-2">
+      <label>第一集公開時間<input type="datetime-local" id="schedule-start" required></label>
+      <label>每隔幾天<input type="number" id="schedule-every" min="1" max="60" value="1"></label>
+    </div>
+    <div class="muted small" id="schedule-preview"></div>
+  <footer><button type="button" data-close="clear" title="移除勾選集數的排程時間">清除排程</button><button type="button" data-close>取消</button><button value="ok" class="primary">套用排程</button></footer>
+</form></dialog>
+
+<dialog class="big" id="script-dialog" aria-labelledby="script-dialog-title"><div class="dlg">
+  <header><h2 id="script-dialog-title"></h2><button type="button" class="icon" data-close aria-label="關閉"><svg class="ic" aria-hidden="true"><use href="#i-close"/></svg></button></header>
+  <pre id="script-dialog-text" class="script-text" tabindex="0"></pre>
+</div></dialog>
+
+<dialog class="big" id="video-dialog" aria-labelledby="video-title"><div class="dlg">
+  <header><h2 id="video-title"></h2><button type="button" class="icon" data-close aria-label="關閉"><svg class="ic" aria-hidden="true"><use href="#i-close"/></svg></button></header>
+  <video id="preview-video" controls></video>
+</div></dialog>
+
+<dialog class="big" id="meta-dialog" aria-label="YouTube 資訊"><div class="dlg">
+  <header><div><h2>YouTube 資訊</h2><p class="muted small" id="meta-row"></p></div><button type="button" class="icon" data-close aria-label="關閉"><svg class="ic" aria-hidden="true"><use href="#i-close"/></svg></button></header>
+  <p class="muted small">留白就用範本自動產生，灰字是目前範本的結果。</p>
   <label>標題（最多 100 字）<input id="meta-title" maxlength="100"></label>
   <label>說明<textarea id="meta-description" rows="7"></textarea></label>
   <div class="grid-3">
@@ -320,10 +347,10 @@
     <label>隱私<select id="meta-privacy"><option value="">（預設）</option><option value="private">私人</option><option value="unlisted">不公開</option><option value="public">公開</option></select></label>
     <label>排程公開時間（選填，會自動設為私人直到該時間）<input type="datetime-local" id="meta-publish_at"></label>
   </div>
-  <div class="toolbar"><span class="muted small" id="meta-uploaded"></span>
-    <div><button class="ghost" id="meta-reset">還原為範本</button> <button class="primary" id="meta-save">儲存</button></div></div>
-</div></div>
-<div class="toast" id="toast"></div>
+  <footer><span class="muted small" id="meta-uploaded"></span><button id="meta-reset">還原為範本</button><button class="primary" id="meta-save">儲存</button></footer>
+</div></dialog>
+
+<div class="toast" id="toast" popover="manual" role="status"></div>
 <script src="/static/app.js"></script>
 <script src="/static/workflow.js"></script>
 <script src="/static/youtube.js"></script>

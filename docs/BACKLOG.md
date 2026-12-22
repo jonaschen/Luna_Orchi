@@ -151,6 +151,11 @@ Status legend: `[ ]` todo · `[~]` in progress · `[x]` done（附 commit）
 - [x] B4 Linking YouTube always shows the Google account/channel picker (`prompt="select_account consent"`), so a
       Brand channel can be chosen (9ab5149, same fix as Story Studio 03220ad)
 
+## UI 改版（PO 要求，2026-12-22；Luna Studio 與 Story Studio 同步）
+- [x] U1 左側欄（系列、流程、工作佇列常駐）、看板進度篩選與勾選後才出現的批次列；渲染為主要動作，YouTube 上傳收進選單
+- [x] U2 前端共用檔案兩套相同，品牌差異集中在 `index.html` 與 `brand.css`；`tests/test_web_ui.py` 檢查標記／腳本／樣式一致
+- [x] U3 修正：背景更新會蓋掉填寫中的系列設定與匯入欄位、對話框按 Esc 會重複上次的「確定」、排程對話框按 Enter 會清除排程
+
 ## 從 Story Studio 移植的改進（待 PO 確認後再做）
 > 2026-12-20 Story Studio 盤點時發現 Luna 也有相同的結構性問題（見 Stories/docs/HANDOFF_2026-12-20.md）。
 - [ ] L1 一鍵上架小幫手（= Story Studio P1）：Metadata 視窗把算好的標題、說明（含 `{chapters}`）、標籤直接顯示成值
@@ -205,3 +210,4 @@ Status legend: `[ ]` todo · `[~]` in progress · `[x]` done（附 commit）
 - 2026-12-19: B2 — story-script folder picker (no more typing paths).
 - 2026-12-20: B3 keep-alive POST fix, B4 account picker (found while Story Studio did its first real YouTube
   link). PO put YouTube API auto-upload on hold; L1/L2 ported from Story Studio as candidates. 358 tests green.
+- 2026-12-22: UI 改版 U1–U3（兩套同步）。365 tests green.

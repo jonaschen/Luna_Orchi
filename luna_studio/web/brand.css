@@ -1,0 +1,5 @@
+/* The only stylesheet that differs between the sibling studios. */
+:root {
+  --accent: #b3a8f5; --accent-strong: #c8c0fa; --on-accent: #1b1440;
+  --bg: #111018; --side: #0c0b12; --surface: #1a1824; --raised: #242131; --field: #13111b;
+}

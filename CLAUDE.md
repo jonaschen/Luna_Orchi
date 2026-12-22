@@ -13,4 +13,7 @@
   `.gitignore` is a whitelist — keep it that way).
 - Media folder (26 GB) is the user's real data: never delete or rename user files in tests; tests use
   temp dirs and synthetic media generated with ffmpeg.
+- Web UI: `web/style.css`, `app.js`, `workflow.js`, `youtube.js` are byte-identical in Story Studio and Luna Studio.
+  Only `index.html` (name, `studio-header`, logo, examples) and `brand.css` (accent colours) differ. When the PO asks
+  for a UI change in both, edit one, copy the four files, and run `tests/test_web_ui.py` in each repo.
 - UI text is Traditional Chinese.

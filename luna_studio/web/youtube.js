@@ -1,7 +1,7 @@
 'use strict';
 // Step 4 of the pipeline: YouTube account, metadata editing and publishing.
 (() => {
-  const { api, $, $$, esc, toast, guard, App, loadBoard, pollJobs } = window.LunaStudio;
+  const { api, HEADER, $, $$, esc, toast, guard, openDialog, App, loadBoard, pollJobs } = window.Studio;
   const YT_FIELDS = ['privacy', 'category_id', 'language', 'title_template', 'description_template',
     'music_title_template', 'music_description_template', 'tags'];
   let metaRow = null;
@@ -32,7 +32,7 @@
       if (!$('#schedule-start').value) {
         const d = new Date(Date.now() + 86400000); d.setHours(20, 0, 0, 0); $('#schedule-start').value = toLocalInput(d.toISOString());
       }
-      previewSchedule(); $('#schedule-dialog').showModal();
+      previewSchedule(); openDialog('#schedule-dialog');
     });
     ['#schedule-start', '#schedule-every'].forEach((sel) => $(sel).addEventListener('input', previewSchedule));
     $('#schedule-dialog').addEventListener('close', guard(async () => {
@@ -51,9 +51,9 @@
   function renderQuota() {
     const q = App.board && App.board.quota; if (!q) return;
     const reset = new Date(q.next_reset).toLocaleString([], { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
-    let html = q.limit ? `· 今日上傳 ${q.used}/${q.limit}` : '';
-    if (q.deferred) html += ` · <span class="badge warn" title="配額重置：${esc(reset)}（伺服器每 30 分鐘自動檢查）">⏳ ${q.deferred} 集等待配額</span>
-      <button class="ghost small" id="quota-resume">續傳延後的上傳</button>`;
+    let html = q.limit && (q.used || q.deferred) ? `今日上傳 ${q.used}/${q.limit}` : '';
+    if (q.deferred) html += ` · <span class="badge warn" title="配額重置：${esc(reset)}（伺服器每 30 分鐘自動檢查）">${q.deferred} 集等待配額</span>
+      <button class="small" id="quota-resume">續傳延後的上傳</button>`;
     $('#quota-line').innerHTML = html;
   }
 
@@ -69,7 +69,7 @@
     $('#upload-selected').addEventListener('click', guard(() => publish([...App.selected], false)));
     $('#publish-selected').addEventListener('click', guard(() => publish([...App.selected], true)));
     $('#publish-music-selected').addEventListener('click', guard(() => publish([...App.selectedMusic], true)));
-    [$('#story-table'), $('#music-table')].forEach((t) => t.addEventListener('click', guard(async (e) => {
+    [$('#story-table'), $('#music-table'), $('#row-menu')].forEach((t) => t.addEventListener('click', guard(async (e) => {
       const btn = e.target.closest('button'); if (!btn) return;
       if (btn.dataset.upload) await publish([btn.dataset.upload], false);
       else if (btn.dataset.meta) await openMeta(btn.dataset.meta);
@@ -96,12 +96,10 @@
     const row = App.board.stories.concat(App.board.music).find((r) => r.id === id);
     const yt = row && row.youtube;
     $('#meta-uploaded').innerHTML = yt ? `已上傳：<a href="${esc(yt.url)}" target="_blank" rel="noopener">${esc(yt.url)}</a>（${esc(yt.uploaded_at || '')}）` : '尚未上傳';
-    $('#meta-modal').classList.add('open');
+    if (!$('#meta-dialog').open) openDialog('#meta-dialog');
   }
 
   function initMetaModal() {
-    const modal = $('#meta-modal');
-    modal.addEventListener('click', (e) => { if (e.target === modal || e.target.dataset.close !== undefined) modal.classList.remove('open'); });
     $('#meta-save').addEventListener('click', guard(async () => {
       const v = (id) => $(id).value.trim();
       const publishAt = v('#meta-publish_at');
@@ -109,7 +107,7 @@
         tags: v('#meta-tags') || null, privacy: v('#meta-privacy') || null,
         publish_at: publishAt ? new Date(publishAt).toISOString() : null };
       await api('POST', '/api/row', { id: metaRow, patch: { meta } });
-      modal.classList.remove('open'); toast('已儲存'); await loadBoard();
+      $('#meta-dialog').close(''); toast('已儲存'); await loadBoard();
     }));
     $('#meta-reset').addEventListener('click', guard(async () => {
       await api('POST', '/api/row', { id: metaRow, patch: { meta: { title: null, description: null, tags: null, privacy: null, publish_at: null } } });
@@ -121,11 +119,11 @@
   async function loadStatus() {
     const s = await api('GET', '/api/youtube/status');
     const lines = [];
-    if (!s.libs_installed) lines.push('⚠ 尚未安裝 Google API 套件：在專案資料夾執行 <code>./run.sh</code>（會自動建立 .venv 並安裝），或 <code>pip install -r requirements.txt</code>');
+    if (!s.libs_installed) lines.push('尚未安裝 Google API 套件：在專案資料夾執行 <code>./run.sh</code>（會自動建立 .venv 並安裝），或 <code>pip install -r requirements.txt</code>');
     lines.push(s.client_secret ? '✓ 已設定 OAuth 用戶端' : '✗ 尚未提供 client_secret.json');
     if (s.authorized) lines.push(`✓ 已連結頻道：<b>${esc((s.channel && s.channel.title) || '（讀取中）')}</b>`);
     else lines.push('✗ 尚未連結 YouTube 帳號');
-    if (s.auth_in_progress) lines.push(`⏳ 等待瀏覽器授權… ${s.auth_url ? `若瀏覽器沒有自動開啟，<a href="${esc(s.auth_url)}" target="_blank" rel="noopener">點此授權</a>` : ''}`);
+    if (s.auth_in_progress) lines.push(`等待瀏覽器授權… ${s.auth_url ? `若瀏覽器沒有自動開啟，<a href="${esc(s.auth_url)}" target="_blank" rel="noopener">點此授權</a>` : ''}`);
     if (s.auth_error) lines.push(`<span class="warnings">${esc(s.auth_error)}</span>`);
     $('#yt-status').innerHTML = lines.join('<br>');
     $('#yt-connect').disabled = !s.libs_installed || !s.client_secret || s.auth_in_progress;
@@ -147,7 +145,7 @@
   function initAccount() {
     $('#yt-secret').addEventListener('change', guard(async (e) => {
       const file = e.target.files[0]; if (!file) return;
-      const res = await fetch('/api/youtube/client-secret', { method: 'POST', headers: { 'X-Luna-Studio': '1' }, body: await file.text() });
+      const res = await fetch('/api/youtube/client-secret', { method: 'POST', headers: { [HEADER]: '1' }, body: await file.text() });
       const data = await res.json(); if (!res.ok) throw new Error(data.error);
       toast('已儲存 OAuth 用戶端'); await loadStatus();
     }));
