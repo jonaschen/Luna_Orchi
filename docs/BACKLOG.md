@@ -158,7 +158,7 @@ Status legend: `[ ]` todo · `[~]` in progress · `[x]` done（附 commit）
 
 ## 從 Story Studio 移植的改進（待 PO 確認後再做）
 > 2026-12-20 Story Studio 盤點時發現 Luna 也有相同的結構性問題（見 Stories/docs/HANDOFF_2026-12-20.md）。
-- [ ] L1 一鍵上架小幫手（= Story Studio P1）：Metadata 視窗把算好的標題、說明（含 `{chapters}`）、標籤直接顯示成值
+- [x] L1 上架資料包（原名「一鍵上架小幫手」，= Story Studio P1，不使用 YouTube API；`publish_pack.py`）：Metadata 視窗把算好的標題、說明（含 `{chapters}`）、標籤直接顯示成值
       （現在放在灰色 placeholder 裡不好複製）並附「📋 複製」按鈕；定位 MP4 與 1280×720 `.jpg` 縮圖、開啟 YouTube Studio、
       手動填入／清除已上架的 YouTube 網址。
 - [ ] L2 HTTP 錯誤可觀測性（= Story Studio P2）：`server.py` 的 `log_message` 現在整個 `pass`，改成只靜音 2xx/3xx，
@@ -211,3 +211,4 @@ Status legend: `[ ]` todo · `[~]` in progress · `[x]` done（附 commit）
 - 2026-12-20: B3 keep-alive POST fix, B4 account picker (found while Story Studio did its first real YouTube
   link). PO put YouTube API auto-upload on hold; L1/L2 ported from Story Studio as candidates. 358 tests green.
 - 2026-12-22: UI 改版 U1–U3（兩套同步）。365 tests green.
+- 2026-12-22: 上架資料包完成（兩套同步）：整理影片／縮圖／文字到 `上架資料包/<集名>/` 並打開資料夾、複製欄位、手動記錄網址。

@@ -165,6 +165,10 @@ dialog.big { width: min(920px, 94vw); }
 .dlg > footer { display: flex; align-items: center; justify-content: flex-end; gap: .6rem; flex-wrap: wrap; }
 .dlg > footer > :first-child:not(button) { margin-right: auto; }
 .dlg video { width: 100%; max-height: 70vh; border-radius: var(--r-s); background: #000; }
+.steps { list-style: none; counter-reset: step; display: grid; gap: 1.3rem; }
+.steps > li { counter-increment: step; display: grid; gap: .6rem; }
+.steps h3 { margin: 0; font-size: .95rem; } .steps h3::before { content: counter(step) '. '; color: var(--accent); }
+.copy-field { display: grid; grid-template-columns: minmax(0, 1fr) 104px; gap: .5rem; align-items: end; }
 .script-text { white-space: pre-wrap; font: inherit; line-height: 1.8; max-height: 68vh; overflow: auto; }
 .menu { position: fixed; inset: auto; min-width: 200px; padding: .3rem; color: var(--text); background: var(--raised);
   border: 1px solid var(--line-strong); border-radius: var(--r-m); box-shadow: 0 10px 30px rgba(0, 0, 0, .45); }

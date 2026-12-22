@@ -1,10 +1,10 @@
 'use strict';
 // Step 4 of the pipeline: YouTube account, metadata editing and publishing.
 (() => {
-  const { api, HEADER, $, $$, esc, toast, guard, openDialog, App, loadBoard, pollJobs } = window.Studio;
+  const { api, HEADER, $, $$, esc, toast, guard, openDialog, App, loadBoard, pollJobs, copy } = window.Studio;
   const YT_FIELDS = ['privacy', 'category_id', 'language', 'title_template', 'description_template',
     'music_title_template', 'music_description_template', 'tags'];
-  let metaRow = null;
+  let metaRow = null, packRow = null, backToPack = false;
 
   // ------------------------------------------------------------ publishing
   async function publish(ids, render) {
@@ -73,10 +73,54 @@
       const btn = e.target.closest('button'); if (!btn) return;
       if (btn.dataset.upload) await publish([btn.dataset.upload], false);
       else if (btn.dataset.meta) await openMeta(btn.dataset.meta);
+      else if (btn.dataset.pack) await openPack(btn.dataset.pack);
     })));
   }
 
-  // ------------------------------------------------------------ metadata modal
+  // ------------------------------------------------------------ publish pack (manual upload, no API)
+  async function openPack(id) {
+    const p = await api('GET', '/api/pack?id=' + encodeURIComponent(id));
+    packRow = id;
+    $('#pack-row').textContent = id;
+    ['title', 'description', 'tags'].forEach((k) => { $('#pack-' + k).value = p[k]; });
+    $$('[data-copy-field]').forEach((b) => { b.classList.remove('copied'); b.disabled = !p[b.dataset.copyField]; });
+    $('#pack-open').disabled = p.render_status === 'none';
+    $('#pack-files').textContent = { none: '影片還沒渲染。可以先複製文字，渲染後再整理檔案。',
+      stale: '注意：素材或設定改過，目前的影片是舊的，建議先重新渲染。' }[p.render_status] || '資料夾裡會有影片、縮圖和文字檔。上傳前先確認 YouTube Studio 右上角是正確的頻道。';
+    const privacy = { private: '私人', unlisted: '不公開', public: '公開' }[p.privacy];
+    $('#pack-options').textContent = `其他欄位：為兒童打造選「${p.made_for_kids ? '是' : '否'}」，瀏覽權限選${p.publish_at ? `「安排時間」${new Date(p.publish_at).toLocaleString()}` : `「${privacy}」`}。`;
+    renderPublished(p.youtube);
+    if (!$('#pack-dialog').open) openDialog('#pack-dialog');
+  }
+  function renderPublished(yt) {
+    $('#pack-url').value = yt ? yt.url : '';
+    $('#pack-record').textContent = yt ? '更新網址' : '標記為已上架';
+    $('#pack-published').innerHTML = yt ? `已上架：<a href="${esc(yt.url)}" target="_blank" rel="noopener">${esc(yt.url)}</a>。清空網址再按「更新網址」可以取消標記。` : '貼上後，看板會把這一集標成已上架。';
+  }
+  function initPack() {
+    $('#pack-open').addEventListener('click', guard(async () => {
+      const btn = $('#pack-open'); btn.disabled = true;
+      try {
+        const r = await api('POST', '/api/pack', { id: packRow });
+        $('#pack-files').textContent = [r.opened ? `已打開：${r.folder}` : `無法自動打開，請自行前往：${r.folder}`].concat(r.warnings).join('。');
+      } finally { btn.disabled = false; }
+    }));
+    $('#pack-dialog').addEventListener('click', guard(async (e) => {
+      const btn = e.target.closest('[data-copy-field]'); if (!btn) return;
+      await copy($('#pack-' + btn.dataset.copyField).value, btn.textContent.replace('複製', '')); btn.classList.add('copied');
+    }));
+    $('#pack-record').addEventListener('click', guard(async () => {
+      const url = $('#pack-url').value.trim(), row = App.board.stories.concat(App.board.music).find((r) => r.id === packRow);
+      if (!url && !(row && row.youtube)) return toast('請先貼上影片網址', true);
+      await api('POST', '/api/pack/published', { id: packRow, url });
+      toast(url ? '已標記為上架' : '已取消上架標記'); await loadBoard();
+      renderPublished((App.board.stories.concat(App.board.music).find((r) => r.id === packRow) || {}).youtube);
+    }));
+    $('#pack-edit').addEventListener('click', guard(async () => { await openMeta(packRow); $('#pack-dialog').close(''); backToPack = true; }));
+    $('#meta-dialog').addEventListener('close', guard(async () => { if (backToPack) { backToPack = false; await openPack(packRow); } }));
+  }
+
+  // ------------------------------------------------------------ metadata dialog
   const toLocalInput = (iso) => {
     if (!iso) return '';
     const d = new Date(iso); const pad = (n) => String(n).padStart(2, '0');
@@ -170,7 +214,7 @@
   }
 
   document.addEventListener('DOMContentLoaded', () => {
-    initPublishing(); initMetaModal(); initAccount(); initDefaults();
+    initPublishing(); initPack(); initMetaModal(); initAccount(); initDefaults();
     loadStatus().catch(() => {});
     document.addEventListener('tab-shown', (e) => { if (e.detail === 'settings') loadStatus().catch(() => {}); });
   });

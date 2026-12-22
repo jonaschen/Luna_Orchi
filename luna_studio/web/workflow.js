@@ -16,6 +16,8 @@
     toast(`已複製${label}`);
   }
 
+  window.Studio.copy = copy;
+
   // ------------------------------------------------------------ scripts
   async function loadScripts() {
     const data = await api('GET', '/api/scripts');

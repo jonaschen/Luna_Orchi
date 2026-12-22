@@ -288,6 +288,23 @@ def _meta(svc, req):
     return {"computed": svc.preview_metadata(row_id), "overrides": svc.find_row(row_id).get("meta", {})}
 
 
+@router.add("GET", "/api/pack")
+def _pack(svc, req):
+    return svc.publish_pack(req.query.get("id", ""))
+
+
+@router.add("POST", "/api/pack")
+def _create_pack(svc, req):
+    return svc.create_publish_pack(req.json().get("id", ""))
+
+
+@router.add("POST", "/api/pack/published")
+def _pack_published(svc, req):
+    body = req.json()
+    svc.record_published(body.get("id", ""), body.get("url") or "")
+    return {"success": True}
+
+
 @router.add("POST", "/api/publish")
 def _publish(svc, req):
     body = req.json()

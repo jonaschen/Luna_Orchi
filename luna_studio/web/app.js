@@ -183,7 +183,8 @@ function rowActions(row) {
   const id = esc(row.id);
   return `<td><div class="actions">
     ${row.render_status !== 'none' ? iconBtn('film', '預覽影片', `data-preview="${esc(row.output)}"`) : ''}
-    <button class="small" data-render="${id}">${row.render_status === 'none' ? '渲染' : '重新渲染'}</button>
+    ${row.render_status === 'done' ? `<button class="small" data-pack="${id}">上架</button>`
+    : `<button class="small" data-render="${id}">${row.render_status === 'none' ? '渲染' : '重新渲染'}</button>`}
     ${iconBtn('edit', '編輯 YouTube 標題與說明', `data-meta="${id}"`)}
     ${iconBtn('more', '更多操作', `data-more="${id}"`)}</div></td>`;
 }
@@ -207,7 +208,7 @@ function boardRow(row, files, isStory) {
 // Progress stage of a row; every episode is in exactly one, and the filter chips count them.
 const uploaded = (r) => !!(r.youtube && r.youtube.video_id);
 const stageOf = (r) => (r.render_status !== 'done' ? 'todo' : uploaded(r) ? 'uploaded' : 'done');
-const STAGES = [['all', '全部'], ['pending', '待旁白'], ['todo', '待渲染'], ['done', '已渲染'], ['uploaded', '已上傳']];
+const STAGES = [['all', '全部'], ['pending', '待旁白'], ['todo', '待渲染'], ['done', '已渲染'], ['uploaded', '已上架']];
 const shown = (rows) => rows.filter((r) => $('#show-hidden').checked || !r.hidden);
 const visibleStories = () => shown(App.board.stories).filter((r) => App.stage === 'all' || stageOf(r) === App.stage);
 
@@ -298,7 +299,10 @@ async function openFolder() {
 
 function openRowMenu(btn) {
   const id = btn.dataset.more, row = App.board.stories.concat(App.board.music).find((r) => r.id === id); if (!row) return;
-  $('#row-menu').innerHTML = `<button data-upload="${esc(id)}">${icon('upload')}上傳到 YouTube${$('#force-upload').checked ? '（強制重傳）' : ''}</button>
+  const again = row.render_status === 'done' ? `<button data-render="${esc(id)}">${icon('refresh')}重新渲染</button>`
+    : `<button data-pack="${esc(id)}">${icon('folder')}上架資料包</button>`;
+  $('#row-menu').innerHTML = `${again}
+    <button data-upload="${esc(id)}">${icon('upload')}用 API 上傳${$('#force-upload').checked ? '（強制重傳）' : ''}</button>
     <button data-hide="${esc(id)}" data-hidden="${row.hidden ? 1 : 0}">${icon(row.hidden ? 'eye' : 'hide')}${row.hidden ? '取消隱藏' : '隱藏這一集'}</button>`;
   openMenu('#row-menu', btn);
 }

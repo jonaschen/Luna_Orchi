@@ -337,6 +337,25 @@
   <video id="preview-video" controls></video>
 </div></dialog>
 
+<dialog class="big" id="pack-dialog" aria-label="上架資料包"><div class="dlg">
+  <header><div><h2>上架資料包</h2><p class="muted small" id="pack-row"></p></div><button type="button" class="icon" data-close aria-label="關閉"><svg class="ic" aria-hidden="true"><use href="#i-close"/></svg></button></header>
+  <ol class="steps">
+    <li><h3>把影片拖進 YouTube Studio</h3>
+      <div class="row"><button class="primary" id="pack-open"><svg class="ic" aria-hidden="true"><use href="#i-folder"/></svg>整理檔案並打開資料夾</button>
+        <a class="btn" href="https://studio.youtube.com/" target="_blank" rel="noopener">開啟 YouTube Studio ↗</a></div>
+      <p class="small muted" id="pack-files" role="status"></p></li>
+    <li><h3>複製並貼上</h3>
+      <div class="copy-field"><label>標題<input id="pack-title" readonly></label><button data-copy-field="title">複製標題</button></div>
+      <div class="copy-field"><label>說明<textarea id="pack-description" rows="6" readonly></textarea></label><button data-copy-field="description">複製說明</button></div>
+      <div class="copy-field"><label>標籤<input id="pack-tags" readonly></label><button data-copy-field="tags">複製標籤</button></div>
+      <p class="small muted" id="pack-options"></p></li>
+    <li><h3>貼回影片網址</h3>
+      <div class="input-row"><input id="pack-url" aria-label="影片網址" placeholder="https://youtu.be/…"><button id="pack-record">標記為已上架</button></div>
+      <p class="small muted" id="pack-published"></p></li>
+  </ol>
+  <footer><button id="pack-edit">修改標題、說明、標籤</button></footer>
+</div></dialog>
+
 <dialog class="big" id="meta-dialog" aria-label="YouTube 資訊"><div class="dlg">
   <header><div><h2>YouTube 資訊</h2><p class="muted small" id="meta-row"></p></div><button type="button" class="icon" data-close aria-label="關閉"><svg class="ic" aria-hidden="true"><use href="#i-close"/></svg></button></header>
   <p class="muted small">留白就用範本自動產生，灰字是目前範本的結果。</p>

@@ -7,9 +7,11 @@ from .media import make_thumbnail
 from .metadata import build_metadata, format_chapters
 from .narration_text import synopsis
 from .render import audio_timeline
+from .publish_pack import build_pack, parse_video_id, tags_text
 from .quota import DEFAULT_DAILY_LIMIT, allowance, next_reset, used_today
 from .schedule import schedule_times
 from .scripts import parse_cast, parse_script_meta
+from .workspace import PACK_DIRNAME
 from .youtube import GoogleBackend, YouTubeAuth, YouTubeUploader
 
 
@@ -53,6 +55,51 @@ class PublishingMixin:
         script = self._script_details(row["script"]) if row.get("script") else {}
         return build_metadata(row, self.state().folder(), self.settings.get()["youtube"], script,
                               self._chapters(row, script.get("episode_title") or row.get("title", "")))
+
+    # ---- manual publishing (publish pack; no YouTube API) --------------------------
+    def _pack_folder(self, row: dict) -> str:
+        return os.path.join(self.workspace.dir, PACK_DIRNAME, os.path.splitext(row["output"])[0])
+
+    def publish_pack(self, row_id: str) -> dict:
+        row, meta = self.find_row(row_id), self.preview_metadata(row_id)
+        return {"id": row_id, "title": meta["title"], "description": meta["description"], "tags": tags_text(meta),
+                "privacy": meta["privacy"], "publish_at": meta["publish_at"], "made_for_kids": meta["made_for_kids"],
+                "render_status": row["render_status"], "youtube": row["youtube"], "folder": self._pack_folder(row)}
+
+    def create_publish_pack(self, row_id: str) -> dict:
+        """Collect video, thumbnail and text in one folder and show it in the file manager."""
+        row = self.find_row(row_id)
+        if row["output_conflict"]:
+            raise ValueError(f"輸出檔名衝突：{row['output']}，請先將其中一個音檔改名")
+        if row["render_status"] == "none":
+            raise ValueError("影片尚未渲染")
+        folder = self._pack_folder(row)
+        image = self.workspace.resolve(row["image"]) if row.get("image") else None
+        warnings = build_pack(self.workspace.resolve_own(row["output"]), image, self.preview_metadata(row_id), folder)
+        try:
+            self.folder_opener(folder)
+            opened = True
+        except OSError:
+            opened = False
+        return {"folder": folder, "opened": opened, "warnings": warnings}
+
+    def record_published(self, row_id: str, url: str):
+        """Remember the link of a video uploaded by hand; an empty link clears the record."""
+        row = self.find_row(row_id)
+        if not (url or "").strip():
+            self.state().update_row(row_id, {"youtube": None})
+            return
+        video_id = parse_video_id(url)
+        board = self.board()
+        for other in board["stories"] + board["music"]:
+            if other["id"] != row_id and (other.get("youtube") or {}).get("video_id") == video_id:
+                raise ValueError(f"這個網址已經記在 {other['ep']} {other['title']}，請確認有沒有貼錯")
+        meta = self.preview_metadata(row_id)
+        self.state().update_row(row["id"], {"youtube": {
+            "video_id": video_id, "url": f"https://youtu.be/{video_id}", "title": meta["title"],
+            "privacy": meta["privacy"], "publish_at": meta["publish_at"], "manual": True,
+            "uploaded_at": datetime.datetime.now().isoformat(timespec="seconds")}})
+        self.state().set_deferred(row_id, False)
 
     @staticmethod
     def _script_details(path: str) -> dict:

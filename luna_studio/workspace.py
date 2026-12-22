@@ -7,6 +7,7 @@ from .media import AUDIO_EXTS, IMAGE_EXTS, PARTIAL_SUFFIX, VIDEO_EXTS
 
 _MEDIA_EXTS = IMAGE_EXTS + AUDIO_EXTS + VIDEO_EXTS
 SHARED_DIRNAME = "shared_assets"   # at the root: intro/outro/cover usable from every season
+PACK_DIRNAME = "上架資料包"        # inside a season: generated publish packs, never a work folder
 SHARED_PREFIX = "shared:"          # a file name with this prefix refers to SHARED_DIRNAME
 
 
@@ -84,7 +85,7 @@ class Workspace:
         for current, dirs, files in os.walk(self.root):
             rel = os.path.relpath(current, self.root)
             depth = 0 if rel == "." else rel.count(os.sep) + 1
-            dirs[:] = sorted(d for d in dirs if not d.startswith(".")
+            dirs[:] = sorted(d for d in dirs if not d.startswith(".") and d != PACK_DIRNAME
                              and not (depth == 0 and d == SHARED_DIRNAME)) if depth < max_depth else []
             configured = ".luna_studio.json" in files  # a new season folder set up before any media arrives
             if rel != "." and (configured or any(os.path.splitext(f)[1].lower() in _MEDIA_EXTS for f in files)):

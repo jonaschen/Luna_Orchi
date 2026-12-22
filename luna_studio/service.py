@@ -17,6 +17,7 @@ from .media import MediaProbe, format_time
 from .render import AudioSegment, plan_render
 from .library import LibraryMixin, unique_name
 from .pipeline import PipelineMixin
+from .publish_pack import open_folder
 from .publishing import PublishingMixin, YouTubeFeature
 from .scripts import ScriptsFeature
 from .state import STATE_FILE, ProjectState
@@ -36,6 +37,7 @@ class StudioService(LibraryMixin, PublishingMixin, PipelineMixin):
         self.extensions = {"scripts": ScriptsFeature()}  # optional features plug in here
         self.youtube = YouTubeFeature(self.settings.dir)
         self.quota_store = QuotaStore(self.settings.dir)
+        self.folder_opener = open_folder  # swappable: tests must not open windows
         self.clock = lambda: datetime.now(timezone.utc)
 
     # ---- folders ----------------------------------------------------------
